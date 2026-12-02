@@ -30,7 +30,7 @@ object Dimens {
     val cardCornerRadius: Dp = 18.dp
     val cardInnerCornerRadius: Dp = 14.dp
     val cardPadding: Dp = dp16
-    val cardTonalElevation: Dp = 0.dp
+    val cardTonalElevation: Dp = 1.dp
     val screenPadding: Dp = dp16
     val transactionRowMinHeight: Dp = 72.dp
     val legendSwatch: Dp = 10.dp

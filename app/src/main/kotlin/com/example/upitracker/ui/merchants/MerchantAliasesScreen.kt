@@ -280,13 +280,17 @@ private fun ManualMergeCard(
                 Text(
                     text = "$selectedCount selected to unify",
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
+                Spacer(Modifier.width(Dimens.dp8))
                 TextButton(
                     onClick = onClear,
                     modifier = Modifier.defaultMinSize(minHeight = Dimens.minTouchTarget)
                 ) {
-                    Text("Clear")
+                    Text("Clear", maxLines = 1, softWrap = false)
                 }
             }
 
@@ -350,8 +354,12 @@ private fun SuggestedClusterCard(
                 Text(
                     text = "Detected ${suggestion.variants.size} variations",
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
+                Spacer(Modifier.width(Dimens.dp8))
                 StatusPill(
                     label = "Auto-group",
                     icon = Icons.Default.Check,
@@ -422,7 +430,9 @@ private fun SavedAliasGroupCard(
             Text(
                 text = group.canonicalName,
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(6.dp))
             FlowRow(
@@ -443,7 +453,10 @@ private fun SavedAliasGroupCard(
                             Text(
                                 text = aliasKey,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
                             )
                             IconButton(
                                 onClick = { onRemoveAlias(aliasKey) },

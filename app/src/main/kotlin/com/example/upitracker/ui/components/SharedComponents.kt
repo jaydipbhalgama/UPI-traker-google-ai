@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
@@ -31,7 +34,6 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Place
@@ -108,7 +110,7 @@ fun categoryIcon(category: Category): ImageVector = when (category) {
     Category.CASH -> Icons.Default.CheckCircle
     Category.INVESTMENTS -> Icons.Default.Star
     Category.INCOME -> Icons.Default.AddCircle
-    Category.OTHER -> Icons.Default.List
+    Category.OTHER -> Icons.AutoMirrored.Filled.List
     Category.UNCATEGORIZED -> Icons.Default.Info
 }
 
@@ -191,7 +193,8 @@ fun StatusPill(
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = color,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -201,7 +204,7 @@ fun StatusPill(
 fun AppCard(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surface,
-    borderColor: Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+    borderColor: Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f),
     content: @Composable ColumnScope.() -> Unit
 ) {
     Card(
@@ -251,7 +254,9 @@ fun ThemedLinearProgress(
         Text(
             text = "$percent%",
             style = MoneyTypography.captionNumber,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
@@ -345,7 +350,9 @@ fun TransactionRow(
                     text = "$typeSign$formattedRupees",
                     style = MoneyTypography.rowAmount,
                     color = amountColor,
-                    textAlign = TextAlign.End
+                    textAlign = TextAlign.End,
+                    maxLines = 1,
+                    softWrap = false
                 )
                 Spacer(Modifier.height(4.dp))
                 Row(
@@ -361,7 +368,9 @@ fun TransactionRow(
                     Text(
                         text = typeWord,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -386,12 +395,19 @@ fun SectionHeader(
             text = title,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
         )
-        action?.invoke()
+        if (action != null) {
+            Spacer(Modifier.width(Dimens.dp8))
+            action()
+        }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EmptyState(
     title: String,
@@ -447,9 +463,9 @@ fun EmptyState(
                 (secondaryActionText != null && onSecondaryActionClick != null)
             ) {
                 Spacer(Modifier.height(Dimens.dp20))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.dp12),
-                    verticalAlignment = Alignment.CenterVertically
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.dp12, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.dp8)
                 ) {
                     if (actionText != null && onActionClick != null) {
                         Button(
@@ -457,7 +473,7 @@ fun EmptyState(
                             modifier = Modifier.defaultMinSize(minHeight = Dimens.minTouchTarget),
                             shape = RoundedCornerShape(14.dp)
                         ) {
-                            Text(actionText)
+                            Text(actionText, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     if (secondaryActionText != null && onSecondaryActionClick != null) {
@@ -466,7 +482,7 @@ fun EmptyState(
                             modifier = Modifier.defaultMinSize(minHeight = Dimens.minTouchTarget),
                             shape = RoundedCornerShape(14.dp)
                         ) {
-                            Text(secondaryActionText)
+                            Text(secondaryActionText, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }

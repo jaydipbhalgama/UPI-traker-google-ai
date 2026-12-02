@@ -3,6 +3,7 @@ package com.example.upitracker.ui.components
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -112,7 +113,9 @@ fun MonthlySummaryChartCard(
                     Text(
                         text = "Monthly Cashflow",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
@@ -144,7 +147,9 @@ fun MonthlySummaryChartCard(
                                 Text(
                                     text = mode.label,
                                     style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             },
                             modifier = Modifier.defaultMinSize(minHeight = Dimens.minTouchTarget)
@@ -218,20 +223,27 @@ fun MonthlySummaryChartCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Net balance change",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(2.dp))
                     val netPrefix = if (summary.netPaise > 0L) "+" else ""
                     Text(
                         text = "$netPrefix${CurrencyUtils.formatRupees(summary.netPaise)}",
                         style = MoneyTypography.cardAmount,
-                        color = if (summary.netPaise >= 0L) creditTextColor else MaterialTheme.colorScheme.error
+                        color = if (summary.netPaise >= 0L) creditTextColor else MaterialTheme.colorScheme.error,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
+
+                Spacer(Modifier.width(Dimens.dp8))
 
                 val savingsRate = summary.savingsRatePercent
                 val badgeColor = when {
@@ -274,7 +286,8 @@ private fun SummaryStatTile(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(Dimens.cardInnerCornerRadius),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
     ) {
         Column(modifier = Modifier.padding(Dimens.dp12)) {
             Row(
@@ -298,22 +311,27 @@ private fun SummaryStatTile(
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Dimens.dp8))
             Text(
                 text = CurrencyUtils.formatRupees(amountPaise),
                 style = MoneyTypography.cardAmount.copy(fontSize = 17.sp),
                 color = valueColor,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(2.dp))
             Text(
                 text = countText,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -628,25 +646,35 @@ private fun DonutLegendItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.weight(1f)
+        ) {
             LegendSwatch(color = color)
             Spacer(Modifier.width(Dimens.dp8))
             Column {
                 Text(
                     text = label,
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = "$percent% of total",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
+        Spacer(Modifier.width(Dimens.dp8))
         Text(
             text = amountText,
-            style = MoneyTypography.rowAmount
+            style = MoneyTypography.rowAmount,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }

@@ -16,6 +16,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,19 +36,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
@@ -445,7 +447,9 @@ fun UpiTrackerMainApp(
                             Text(
                                 text = title,
                                 style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     },
@@ -459,7 +463,7 @@ fun UpiTrackerMainApp(
                                     .clearAndSetSemantics { contentDescription = "Back" }
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.ArrowBack,
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                     contentDescription = null
                                 )
                             }
@@ -656,21 +660,42 @@ fun UpiTrackerMainApp(
                             selected = currentScreen is Screen.Home,
                             onClick = { navigateTo(Screen.Home) },
                             icon = { Icon(Icons.Default.Home, contentDescription = null) },
-                            label = { Text("Home", fontWeight = FontWeight.SemiBold) },
+                            label = {
+                                Text(
+                                    "Home",
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
                             colors = navColors
                         )
                         NavigationBarItem(
                             selected = currentScreen is Screen.Insights,
                             onClick = { navigateTo(Screen.Insights) },
                             icon = { Icon(Icons.Default.DateRange, contentDescription = null) },
-                            label = { Text("Insights", fontWeight = FontWeight.SemiBold) },
+                            label = {
+                                Text(
+                                    "Insights",
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
                             colors = navColors
                         )
                         NavigationBarItem(
                             selected = currentScreen is Screen.Transactions,
                             onClick = { navigateTo(Screen.Transactions()) },
-                            icon = { Icon(Icons.Default.List, contentDescription = null) },
-                            label = { Text("Transactions", fontWeight = FontWeight.SemiBold) },
+                            icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
+                            label = {
+                                Text(
+                                    "Transactions",
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
                             colors = navColors
                         )
                     }
@@ -1100,7 +1125,7 @@ fun DashboardScreen(
         } else {
             item {
                 EmptyState(
-                    icon = Icons.Default.List,
+                    icon = Icons.AutoMirrored.Filled.List,
                     title = "No transactions yet",
                     hint = "Nothing recorded for ${DateTimeUtils.formatMonthYear(state.selectedMonth)}.",
                     actionText = "Add Transaction",
@@ -1226,16 +1251,21 @@ fun CategoryBreakdownSection(
                 Text(
                     "Spending by Category",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
+                Spacer(Modifier.width(Dimens.dp8))
                 TextButton(
                     onClick = onOpenInsights,
+                    contentPadding = PaddingValues(horizontal = Dimens.dp8),
                     modifier = Modifier.defaultMinSize(minHeight = Dimens.minTouchTarget)
                 ) {
-                    Text("See charts")
+                    Text("See charts", maxLines = 1, softWrap = false)
                     Spacer(Modifier.width(2.dp))
                     Icon(
-                        imageVector = Icons.Default.KeyboardArrowRight,
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
@@ -1287,7 +1317,9 @@ fun CategoryBreakdownSection(
                         Spacer(Modifier.width(Dimens.dp8))
                         Text(
                             CurrencyUtils.formatRupees(item.totalPaise),
-                            style = MoneyTypography.rowAmount
+                            style = MoneyTypography.rowAmount,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                     Spacer(Modifier.height(Dimens.dp8))
@@ -1346,14 +1378,17 @@ fun UncategorizedCard(
                     "$count transaction${if (count != 1) "s" else ""} need a category",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
+            Spacer(Modifier.width(Dimens.dp8))
             TextButton(
                 onClick = onReview,
                 modifier = Modifier.defaultMinSize(minHeight = Dimens.minTouchTarget)
             ) {
-                Text("Review", fontWeight = FontWeight.Bold)
+                Text("Review", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
         }
     }
@@ -1387,7 +1422,7 @@ fun MonthSelector(
                     .clearAndSetSemantics { contentDescription = "Previous month" }
             ) {
                 Icon(
-                    imageVector = Icons.Default.KeyboardArrowLeft,
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                     contentDescription = null,
                     tint = if (canGoPrevious) {
                         MaterialTheme.colorScheme.onSurface
@@ -1398,7 +1433,8 @@ fun MonthSelector(
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(Dimens.dp8, Alignment.CenterHorizontally),
+                modifier = Modifier.weight(1f)
             ) {
                 Icon(
                     imageVector = Icons.Default.DateRange,
@@ -1409,7 +1445,9 @@ fun MonthSelector(
                 Text(
                     DateTimeUtils.formatMonthYear(selectedMonth),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             IconButton(
@@ -1420,7 +1458,7 @@ fun MonthSelector(
                     .clearAndSetSemantics { contentDescription = "Next month" }
             ) {
                 Icon(
-                    imageVector = Icons.Default.KeyboardArrowRight,
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = null,
                     tint = if (canGoNext) {
                         MaterialTheme.colorScheme.onSurface
@@ -1457,7 +1495,9 @@ fun BudgetCard(
                         Text(
                             text = "Monthly Budget",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Spacer(Modifier.height(2.dp))
                         val catHint = if (budgetSummary.totalCategoryBudgetsCount > 0) {
@@ -1468,23 +1508,27 @@ fun BudgetCard(
                         Text(
                             text = catHint,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     Spacer(Modifier.width(Dimens.dp8))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(
                             onClick = onManageBudgetsClick,
+                            contentPadding = PaddingValues(horizontal = Dimens.dp8),
                             modifier = Modifier.defaultMinSize(minHeight = Dimens.minTouchTarget)
                         ) {
-                            Text("Manage")
+                            Text("Manage", maxLines = 1, softWrap = false)
                         }
                         Button(
                             onClick = onSetBudgetClick,
                             shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = Dimens.dp12),
                             modifier = Modifier.defaultMinSize(minHeight = Dimens.minTouchTarget)
                         ) {
-                            Text("Set limit")
+                            Text("Set limit", maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -1509,12 +1553,16 @@ fun BudgetCard(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.dp8),
+                        modifier = Modifier.weight(1f)
                     ) {
                         Text(
                             text = "Monthly Budget",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                         StatusPill(
                             label = statusLabel,
@@ -1522,18 +1570,21 @@ fun BudgetCard(
                             color = levelColor
                         )
                     }
+                    Spacer(Modifier.width(Dimens.dp4))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(
                             onClick = onManageBudgetsClick,
+                            contentPadding = PaddingValues(horizontal = Dimens.dp8),
                             modifier = Modifier.defaultMinSize(minHeight = Dimens.minTouchTarget)
                         ) {
-                            Text("All")
+                            Text("All", maxLines = 1, softWrap = false)
                         }
                         TextButton(
                             onClick = onEditBudgetClick,
+                            contentPadding = PaddingValues(horizontal = Dimens.dp8),
                             modifier = Modifier.defaultMinSize(minHeight = Dimens.minTouchTarget)
                         ) {
-                            Text("Edit")
+                            Text("Edit", maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -1551,7 +1602,9 @@ fun BudgetCard(
                 Text(
                     text = line1Text,
                     style = MoneyTypography.heroAmount.copy(fontSize = 26.sp),
-                    color = line1Color
+                    color = line1Color,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
 
                 Spacer(Modifier.height(4.dp))
@@ -1612,7 +1665,9 @@ fun SpendPeriodSwitcher(
     modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(Dimens.space8)
     ) {
         val chipColors = FilterChipDefaults.filterChipColors(
@@ -1746,7 +1801,7 @@ fun SummaryCards(
         AppCard(
             modifier = Modifier.fillMaxWidth(),
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-            borderColor = Color.Transparent
+            borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
         ) {
             Row(
                 modifier = Modifier
@@ -1758,21 +1813,29 @@ fun SummaryCards(
                 Text(
                     text = "$transactionCount payment${if (transactionCount != 1) "s" else ""}",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
                 if (showNetAndDaily) {
+                    Spacer(Modifier.width(Dimens.dp8))
                     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.dp12)) {
                         val netPrefix = if (netPaise > 0L) "+" else ""
                         Text(
                             text = "Net $netPrefix${CurrencyUtils.formatRupees(netPaise)}",
                             style = MoneyTypography.captionNumber,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (netPaise >= 0L) creditColor else MaterialTheme.colorScheme.error
+                            color = if (netPaise >= 0L) creditColor else MaterialTheme.colorScheme.error,
+                            maxLines = 1,
+                            softWrap = false
                         )
                         Text(
                             text = "Avg ${CurrencyUtils.formatRupees(averageDailySpendPaise)}/d",
                             style = MoneyTypography.captionNumber,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -1798,8 +1861,12 @@ fun BiggestExpenseCard(transaction: Transaction, modifier: Modifier = Modifier) 
                     "HIGHEST SINGLE EXPENSE",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
+                Spacer(Modifier.width(Dimens.dp8))
                 StatusPill(
                     label = category.label,
                     icon = Icons.Default.Star,
@@ -1826,7 +1893,9 @@ fun BiggestExpenseCard(transaction: Transaction, modifier: Modifier = Modifier) 
                         Text(
                             DateTimeUtils.formatShortDateTime(transaction.timestamp),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -1834,7 +1903,9 @@ fun BiggestExpenseCard(transaction: Transaction, modifier: Modifier = Modifier) 
                 Text(
                     "-${CurrencyUtils.formatRupees(transaction.amountPaise)}",
                     style = MoneyTypography.cardAmount.copy(fontSize = 17.sp),
-                    color = MaterialTheme.colorScheme.error
+                    color = MaterialTheme.colorScheme.error,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }
@@ -1858,15 +1929,20 @@ fun TopMerchantsSection(
                 Text(
                     "Top Merchants",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
+                Spacer(Modifier.width(Dimens.dp8))
                 TextButton(
                     onClick = onManageAliases,
+                    contentPadding = PaddingValues(horizontal = Dimens.dp8),
                     modifier = Modifier
                         .defaultMinSize(minHeight = Dimens.minTouchTarget)
                         .testTag("top_merchants_merge_aliases_btn")
                 ) {
-                    Text("Merge aliases")
+                    Text("Merge aliases", maxLines = 1, softWrap = false)
                 }
             }
             Spacer(Modifier.height(Dimens.dp8))
@@ -1915,7 +1991,9 @@ fun TopMerchantsSection(
                         Spacer(Modifier.width(Dimens.dp8))
                         Text(
                             CurrencyUtils.formatRupees(item.totalPaise),
-                            style = MoneyTypography.rowAmount
+                            style = MoneyTypography.rowAmount,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                     Spacer(Modifier.height(6.dp))

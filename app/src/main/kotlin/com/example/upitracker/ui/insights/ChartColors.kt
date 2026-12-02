@@ -8,10 +8,10 @@ object ChartColors {
     val LIGHT_PALETTE: List<Color> = listOf(
         Color(0xFF0B6E4F), // Emerald
         Color(0xFF2563EB), // Cobalt
-        Color(0xFFD97706), // Amber
+        Color(0xFFB45309), // Amber (WCAG AA on white)
         Color(0xFF7C3AED), // Violet
         Color(0xFFDC2626), // Crimson
-        Color(0xFF0891B2), // Cyan
+        Color(0xFF0E7490), // Cyan (WCAG AA on white)
         Color(0xFF64748B)  // Smaller categories (Slate)
     )
 

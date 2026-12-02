@@ -3,6 +3,7 @@ package com.example.upitracker.ui.insights
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,14 +27,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -380,12 +381,18 @@ fun DonutChartSection(
                 Text(
                     text = "Spending Breakdown",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
+                Spacer(Modifier.width(Dimens.dp8))
                 Text(
                     text = "${slices.size} group${if (slices.size != 1) "s" else ""}",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
 
@@ -505,7 +512,7 @@ fun DonutChartSection(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.List,
+                                        imageVector = Icons.AutoMirrored.Filled.List,
                                         contentDescription = null,
                                         tint = color,
                                         modifier = Modifier.size(18.dp)
@@ -513,7 +520,7 @@ fun DonutChartSection(
                                 }
                             }
 
-                            Spacer(Modifier.width(12.dp))
+                            Spacer(Modifier.width(Dimens.dp12))
 
                             Column {
                                 val labelText = if (slice.isMerged) {
@@ -531,27 +538,35 @@ fun DonutChartSection(
                                 Text(
                                     text = "${slice.count} payment${if (slice.count != 1) "s" else ""}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
+
+                        Spacer(Modifier.width(Dimens.dp8))
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
                                     text = CurrencyUtils.formatRupees(slice.totalPaise),
-                                    style = MoneyTypography.rowAmount
+                                    style = MoneyTypography.rowAmount,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                                 Text(
                                     text = slice.percentDisplay,
                                     style = MoneyTypography.captionNumber,
-                                    color = color
+                                    color = color,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                             if (isClickable) {
                                 Spacer(Modifier.width(4.dp))
                                 Icon(
-                                    imageVector = Icons.Default.KeyboardArrowRight,
+                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp)
@@ -618,14 +633,20 @@ fun DailyBarChartSection(
                 Text(
                     text = "Daily Spend Velocity",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
                 if (highestDayLabel != null) {
+                    Spacer(Modifier.width(Dimens.dp8))
                     Text(
                         text = highestDayLabel,
                         style = MaterialTheme.typography.labelSmall,
                         color = if (isDark) ChartColors.DAILY_HIGHEST_DARK else ChartColors.DAILY_HIGHEST_LIGHT,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -863,8 +884,12 @@ fun MonthlyBarChartSection(
                 Text(
                     text = "6-Month Trend",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
+                Spacer(Modifier.width(Dimens.dp8))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -872,12 +897,12 @@ fun MonthlyBarChartSection(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         LegendSwatch(color = spentColor)
                         Spacer(Modifier.width(6.dp))
-                        Text("Spent", style = MaterialTheme.typography.labelSmall)
+                        Text("Spent", style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         LegendSwatch(color = receivedColor)
                         Spacer(Modifier.width(6.dp))
-                        Text("Received", style = MaterialTheme.typography.labelSmall)
+                        Text("Received", style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -1082,7 +1107,9 @@ fun RecurringMonthlyBillsCard(
                     Text(
                         text = "Recurring Monthly Bills",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
@@ -1092,9 +1119,12 @@ fun RecurringMonthlyBillsCard(
                             "Auto-detected from payment cycles"
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
+                Spacer(Modifier.width(Dimens.dp8))
                 StatusPill(
                     label = if (summary.bills.isNotEmpty()) {
                         "${CurrencyUtils.formatRupees(summary.totalMonthlyCommitmentPaise)}/mo"
@@ -1119,6 +1149,7 @@ fun RecurringMonthlyBillsCard(
                     Surface(
                         shape = RoundedCornerShape(Dimens.cardInnerCornerRadius),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(Dimens.dp12)) {
@@ -1136,13 +1167,19 @@ fun RecurringMonthlyBillsCard(
                                 Text(
                                     text = "Committed of monthly budget",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
+                                Spacer(Modifier.width(Dimens.dp8))
                                 Text(
                                     text = "${CurrencyUtils.formatRupees(summary.totalMonthlyCommitmentPaise)} / ${CurrencyUtils.formatRupees(limitPaise)}",
                                     style = MoneyTypography.captionNumber,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                             Spacer(Modifier.height(Dimens.dp8))
@@ -1239,19 +1276,25 @@ private fun RecurringBillRow(
             Text(
                 text = CurrencyUtils.formatRupees(bill.expectedAmountPaise),
                 style = MoneyTypography.rowAmount,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false
             )
             if (bill.cadence != RecurringCadence.MONTHLY) {
                 Text(
                     text = "~${CurrencyUtils.formatRupees(bill.monthlyCommitmentPaise)}/mo",
                     style = MoneyTypography.captionNumber,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false
                 )
             } else {
                 Text(
                     text = "${bill.occurrenceCount} cycles",
                     style = MoneyTypography.captionNumber,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }

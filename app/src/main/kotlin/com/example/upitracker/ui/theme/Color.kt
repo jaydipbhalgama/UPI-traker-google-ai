@@ -36,7 +36,7 @@ val onTertiaryContainerLight = Color(0xFF231942)
 val surfaceVariantLight = Color(0xFFEDF2F7)
 val onSurfaceVariantLight = Color(0xFF475569)
 val outlineLight = Color(0xFF64748B)
-val outlineVariantLight = Color(0xFFDCE3EC)
+val outlineVariantLight = Color(0xFFD0D9E4)
 
 // Dark Theme Palette
 val primaryDark = Color(0xFF4ADEA0)
@@ -46,7 +46,7 @@ val onPrimaryContainerDark = Color(0xFFC6FCE3)
 
 val backgroundDark = Color(0xFF0B0F14)
 val onBackgroundDark = Color(0xFFF1F5F9)
-val surfaceDark = Color(0xFF131A23)
+val surfaceDark = Color(0xFF151E29)
 val onSurfaceDark = Color(0xFFF1F5F9)
 
 val errorDark = Color(0xFFF87171)
@@ -67,7 +67,7 @@ val onTertiaryContainerDark = Color(0xFFEDE9FE)
 val surfaceVariantDark = Color(0xFF1C2532)
 val onSurfaceVariantDark = Color(0xFF94A3B8)
 val outlineDark = Color(0xFF64748B)
-val outlineVariantDark = Color(0xFF283445)
+val outlineVariantDark = Color(0xFF2D3B4E)
 
 // Semantic Transaction & Budget Status Colors
 val CreditColorLight = Color(0xFF0B6E43)

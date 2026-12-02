@@ -13,13 +13,17 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
@@ -55,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.upitracker.MonthSelector
 import com.example.upitracker.data.category.Category
@@ -103,7 +108,12 @@ fun BudgetsScreen(
         is BudgetsUiState.Success -> {
             LazyColumn(
                 modifier = modifier.fillMaxSize(),
-                contentPadding = PaddingValues(Dimens.screenPadding),
+                contentPadding = PaddingValues(
+                    start = Dimens.screenPadding,
+                    end = Dimens.screenPadding,
+                    top = Dimens.screenPadding,
+                    bottom = Dimens.dp24
+                ),
                 verticalArrangement = Arrangement.spacedBy(Dimens.dp16)
             ) {
                 item {
@@ -188,9 +198,13 @@ fun BudgetsScreen(
                                 Text(
                                     text = "Overall Monthly Budget",
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
                                 if (uiState.overall != null) {
+                                    Spacer(Modifier.width(Dimens.dp8))
                                     TextButton(
                                         onClick = {
                                             editingBudget = BudgetSheetTarget.Edit(
@@ -387,16 +401,22 @@ fun BudgetRowContent(
                         Text(
                             row.label,
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     Text(
                         text = "${CurrencyUtils.formatRupees(status.spentPaise)} of ${CurrencyUtils.formatRupees(status.limitPaise)}",
                         style = if (isOverallHero) MoneyTypography.cardAmount else MaterialTheme.typography.bodySmall,
-                        color = if (isOverallHero) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (isOverallHero) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
+
+            Spacer(Modifier.width(Dimens.dp8))
 
             StatusPill(
                 label = statusWord,
@@ -488,6 +508,9 @@ fun BudgetEditBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = Dimens.dp24)
                 .padding(bottom = Dimens.dp24),
             verticalArrangement = Arrangement.spacedBy(Dimens.dp16)

@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -290,43 +292,57 @@ fun AllTransactionsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "${summary.count} ITEM${if (summary.count != 1) "S" else ""}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = if (uiState.filterState.allTime) "All time" else "Monthly ledger",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
+
+                Spacer(Modifier.width(Dimens.dp8))
 
                 Row(horizontalArrangement = Arrangement.spacedBy(Dimens.dp16)) {
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
                             text = "Spent",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false
                         )
                         Text(
                             text = CurrencyUtils.formatRupees(summary.spentPaise),
                             style = MoneyTypography.rowAmount,
-                            color = MaterialTheme.colorScheme.error
+                            color = MaterialTheme.colorScheme.error,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
                             text = "Received",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false
                         )
                         Text(
                             text = CurrencyUtils.formatRupees(summary.receivedPaise),
                             style = MoneyTypography.rowAmount,
-                            color = creditColor
+                            color = creditColor,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -415,6 +431,8 @@ fun TransactionFiltersBottomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = Dimens.dp24)
                 .padding(bottom = Dimens.dp24),
             verticalArrangement = Arrangement.spacedBy(Dimens.dp16)
@@ -432,7 +450,10 @@ fun TransactionFiltersBottomSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.dp8),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.dp4)
+                ) {
                     FilterChip(
                         selected = typeFilter == TransactionTypeFilter.ALL,
                         onClick = { typeFilter = TransactionTypeFilter.ALL },
