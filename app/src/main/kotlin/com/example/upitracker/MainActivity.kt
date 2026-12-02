@@ -83,6 +83,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -138,6 +139,8 @@ import com.example.upitracker.ui.dashboard.TopMerchantSummary
 import com.example.upitracker.ui.insights.ChartColors
 import com.example.upitracker.ui.insights.InsightsScreen
 import com.example.upitracker.ui.insights.InsightsViewModel
+import com.example.upitracker.ui.merchants.MerchantAliasesScreen
+import com.example.upitracker.ui.merchants.MerchantAliasesViewModel
 import com.example.upitracker.ui.navigation.Screen
 import com.example.upitracker.ui.navigation.backTarget
 import com.example.upitracker.ui.settings.SettingsScreen
@@ -151,6 +154,7 @@ import com.example.upitracker.ui.transactions.AllTransactionsViewModel
 import com.example.upitracker.util.CsvExporter
 import com.example.upitracker.util.CurrencyUtils
 import com.example.upitracker.util.DateTimeUtils
+import com.example.upitracker.widget.WidgetUpdateHelper
 import kotlinx.coroutines.launch
 import java.time.YearMonth
 
@@ -172,7 +176,9 @@ class MainActivity : ComponentActivity() {
         val app = application as UpiTrackerApplication
         InsightsViewModel.provideFactory(
             repository = app.container.transactionRepository,
-            monthSelection = app.container.monthSelection
+            monthSelection = app.container.monthSelection,
+            budgetRepository = app.container.budgetRepository,
+            settingsRepository = SettingsRepository(applicationContext)
         )
     }
 
@@ -198,9 +204,17 @@ class MainActivity : ComponentActivity() {
         UnrecognisedSmsViewModel.provideFactory(applicationContext)
     }
 
+    private val merchantAliasesViewModel: MerchantAliasesViewModel by viewModels {
+        val app = application as UpiTrackerApplication
+        MerchantAliasesViewModel.provideFactory(app.container.transactionRepository)
+    }
+
+    private var addExpenseRequestToken by mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        handleWidgetIntent(intent)
         setContent {
             UPITrackerTheme {
                 UpiTrackerMainApp(
@@ -208,11 +222,26 @@ class MainActivity : ComponentActivity() {
                     insightsViewModel = insightsViewModel,
                     budgetsViewModel = budgetsViewModel,
                     allTransactionsViewModel = allTransactionsViewModel,
-                    unrecognisedSmsViewModel = unrecognisedSmsViewModel
+                    unrecognisedSmsViewModel = unrecognisedSmsViewModel,
+                    merchantAliasesViewModel = merchantAliasesViewModel,
+                    addExpenseRequestToken = addExpenseRequestToken
                 )
             }
         }
         dashboardViewModel.runOneTimeAutoCategorizeIfNeeded()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleWidgetIntent(intent)
+    }
+
+    private fun handleWidgetIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(WidgetUpdateHelper.EXTRA_OPEN_ADD_EXPENSE, false) == true) {
+            intent.removeExtra(WidgetUpdateHelper.EXTRA_OPEN_ADD_EXPENSE)
+            addExpenseRequestToken++
+        }
     }
 }
 
@@ -224,6 +253,8 @@ fun UpiTrackerMainApp(
     budgetsViewModel: BudgetsViewModel,
     allTransactionsViewModel: AllTransactionsViewModel,
     unrecognisedSmsViewModel: UnrecognisedSmsViewModel,
+    merchantAliasesViewModel: MerchantAliasesViewModel,
+    addExpenseRequestToken: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -234,6 +265,7 @@ fun UpiTrackerMainApp(
     val budgetsUiState by budgetsViewModel.uiState.collectAsStateWithLifecycle()
     val allTransactionsUiState by allTransactionsViewModel.uiState.collectAsStateWithLifecycle()
     val unrecognisedSmsUiState by unrecognisedSmsViewModel.uiState.collectAsStateWithLifecycle()
+    val merchantAliasesUiState by merchantAliasesViewModel.uiState.collectAsStateWithLifecycle()
 
     val isSyncing by dashboardViewModel.isSyncing.collectAsStateWithLifecycle()
     val editingTransaction by dashboardViewModel.editingTransaction.collectAsStateWithLifecycle()
@@ -326,6 +358,19 @@ fun UpiTrackerMainApp(
         }
     }
 
+    LaunchedEffect(Unit) {
+        merchantAliasesViewModel.snackbarMessage.collect { message ->
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    LaunchedEffect(addExpenseRequestToken) {
+        if (addExpenseRequestToken > 0) {
+            currentScreen = Screen.Home
+            showAddTransactionSheet = true
+        }
+    }
+
     fun navigateTo(target: Screen) {
         if (currentScreen is Screen.Transactions && target !is Screen.Transactions) {
             allTransactionsViewModel.reset()
@@ -395,6 +440,7 @@ fun UpiTrackerMainApp(
                                 is Screen.Budgets -> "Budgets"
                                 is Screen.Settings -> "Settings"
                                 is Screen.UnrecognisedSms -> "Unrecognised SMS"
+                                is Screen.MerchantAliases -> "Merchant Aliases"
                             }
                             Text(
                                 text = title,
@@ -517,6 +563,13 @@ fun UpiTrackerMainApp(
                                             onClick = {
                                                 dashboardViewModel.autoCategorizeUncategorized()
                                                 showDashboardMenu = false
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Merchant aliases") },
+                                            onClick = {
+                                                showDashboardMenu = false
+                                                navigateTo(Screen.MerchantAliases(fromSettings = false))
                                             }
                                         )
                                         if (BuildConfig.DEBUG) {
@@ -675,7 +728,8 @@ fun UpiTrackerMainApp(
                                     allTransactionsViewModel.preset(Category.UNCATEGORIZED, debitOnly = false)
                                     navigateTo(Screen.Transactions(category = Category.UNCATEGORIZED))
                                 },
-                                onTransactionClick = { dashboardViewModel.openEditSheet(it) }
+                                onTransactionClick = { dashboardViewModel.openEditSheet(it) },
+                                onOpenMerchantAliases = { navigateTo(Screen.MerchantAliases(fromSettings = false)) }
                             )
                         }
                     }
@@ -707,6 +761,12 @@ fun UpiTrackerMainApp(
                         onCategoryClick = { cat ->
                             allTransactionsViewModel.preset(cat, debitOnly = true)
                             navigateTo(Screen.Transactions(category = cat, debitOnly = true))
+                        },
+                        onDismissRecurringBill = { key ->
+                            insightsViewModel.dismissRecurringBill(key)
+                        },
+                        onRestoreDismissedBills = {
+                            insightsViewModel.restoreDismissedRecurringBills()
                         }
                     )
                 }
@@ -741,6 +801,9 @@ fun UpiTrackerMainApp(
                             coroutineScope.launch {
                                 snackbarHostState.showSnackbar(message)
                             }
+                        },
+                        onOpenMerchantAliases = {
+                            navigateTo(Screen.MerchantAliases(fromSettings = true))
                         }
                     )
                 }
@@ -752,6 +815,19 @@ fun UpiTrackerMainApp(
                                 arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS)
                             )
                         }
+                    )
+                }
+                is Screen.MerchantAliases -> {
+                    MerchantAliasesScreen(
+                        uiState = merchantAliasesUiState,
+                        onSearchQueryChange = { merchantAliasesViewModel.onSearchQueryChange(it) },
+                        onToggleMerchant = { merchantAliasesViewModel.toggleMerchantSelection(it) },
+                        onClearSelection = { merchantAliasesViewModel.clearSelection() },
+                        onMergeSelected = { merchantAliasesViewModel.mergeSelected(it) },
+                        onAcceptSuggestion = { variants, canonical ->
+                            merchantAliasesViewModel.acceptSuggestion(variants, canonical)
+                        },
+                        onRemoveAlias = { merchantAliasesViewModel.removeAlias(it) }
                     )
                 }
             }
@@ -794,8 +870,8 @@ fun UpiTrackerMainApp(
             transaction = tx,
             merchantCount = merchantCount,
             onDismiss = { dashboardViewModel.closeEditSheet() },
-            onSave = { cat, note, applyToAll ->
-                dashboardViewModel.saveEdit(tx, cat, note, applyToAll)
+            onSave = { cat, note, applyToAll, newMerchantName ->
+                dashboardViewModel.saveEdit(tx, cat, note, applyToAll, newMerchantName)
             }
         )
     }
@@ -864,6 +940,7 @@ fun DashboardScreen(
     onCategoryClick: (Category) -> Unit,
     onReviewUncategorized: () -> Unit,
     onTransactionClick: (Transaction) -> Unit,
+    onOpenMerchantAliases: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
@@ -995,7 +1072,12 @@ fun DashboardScreen(
         }
 
         if (state.summary.topMerchants.isNotEmpty()) {
-            item { TopMerchantsSection(merchants = state.summary.topMerchants) }
+            item {
+                TopMerchantsSection(
+                    merchants = state.summary.topMerchants,
+                    onManageAliases = onOpenMerchantAliases
+                )
+            }
         }
 
         if (state.summary.recentTransactions.isNotEmpty()) {
@@ -1760,16 +1842,34 @@ fun BiggestExpenseCard(transaction: Transaction, modifier: Modifier = Modifier) 
 }
 
 @Composable
-fun TopMerchantsSection(merchants: List<TopMerchantSummary>, modifier: Modifier = Modifier) {
+fun TopMerchantsSection(
+    merchants: List<TopMerchantSummary>,
+    onManageAliases: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
     val maxPaise = merchants.firstOrNull()?.totalPaise ?: 1L
     AppCard(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(Dimens.cardPadding)) {
-            Text(
-                "Top Merchants",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(Dimens.dp12))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Top Merchants",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                TextButton(
+                    onClick = onManageAliases,
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = Dimens.minTouchTarget)
+                        .testTag("top_merchants_merge_aliases_btn")
+                ) {
+                    Text("Merge aliases")
+                }
+            }
+            Spacer(Modifier.height(Dimens.dp8))
             merchants.forEachIndexed { idx, item ->
                 if (idx > 0) Spacer(Modifier.height(Dimens.dp12))
                 Column(modifier = Modifier.fillMaxWidth()) {

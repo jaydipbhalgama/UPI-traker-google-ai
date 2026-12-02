@@ -3,20 +3,27 @@ package com.example.upitracker.ui.insights
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.upitracker.data.local.entity.Budget
 import com.example.upitracker.data.local.entity.Transaction
 import com.example.upitracker.data.local.entity.TransactionType
+import com.example.upitracker.data.repository.BudgetRepository
 import com.example.upitracker.data.repository.TransactionRepository
+import com.example.upitracker.data.settings.SettingsRepository
 import com.example.upitracker.domain.MonthSelection
+import com.example.upitracker.domain.recurring.RecurringBillDetector
+import com.example.upitracker.domain.recurring.RecurringBillsSummary
 import com.example.upitracker.domain.summary.MonthlySummary
 import com.example.upitracker.domain.summary.MonthlySummaryCalculator
 import com.example.upitracker.ui.dashboard.DashboardCalculator
 import com.example.upitracker.util.DateTimeUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -41,17 +48,24 @@ sealed interface InsightsUiState {
         val highestDay: Int?,
         val averageDailyPaise: Long,
         val monthly: List<MonthTotals>,
-        val currentMonthSummary: MonthlySummary = MonthlySummary(month = YearMonth.now())
+        val currentMonthSummary: MonthlySummary = MonthlySummary(month = YearMonth.now()),
+        val recurringBills: RecurringBillsSummary = RecurringBillsSummary()
     ) : InsightsUiState
 }
 
 class InsightsViewModel(
     private val repository: TransactionRepository,
     private val monthSelection: MonthSelection,
+    private val budgetRepository: BudgetRepository? = null,
+    private val settingsRepository: SettingsRepository? = null,
     private val zoneId: ZoneId = ZoneId.systemDefault()
 ) : ViewModel() {
 
     val selectedMonth: StateFlow<YearMonth> = monthSelection.selectedMonth
+
+    private val dismissedRecurringKeys = MutableStateFlow(
+        settingsRepository?.getDismissedRecurringMerchants() ?: emptySet()
+    )
 
     private val currentMonthSummaryFlow = run {
         val currentMonth = YearMonth.now(zoneId)
@@ -59,6 +73,20 @@ class InsightsViewModel(
         val currentEnd = DateTimeUtils.monthEndExclusiveMillis(currentMonth, zoneId)
         repository.getTransactionsBetween(currentStart, currentEnd)
             .map { txs -> MonthlySummaryCalculator.calculate(txs, currentMonth, zoneId) }
+    }
+
+    private val recurringBillsFlow = combine(
+        repository.getAllTransactions(),
+        budgetRepository?.getAllFlow() ?: flowOf(emptyList()),
+        dismissedRecurringKeys
+    ) { allTxs, budgets, dismissed ->
+        val overallBudgetPaise = budgets.firstOrNull { it.budgetKey == Budget.TOTAL_BUDGET_KEY }?.limitPaise
+        RecurringBillDetector.detect(
+            transactions = allTxs,
+            overallBudgetPaise = overallBudgetPaise,
+            dismissedMerchantKeys = dismissed,
+            zoneId = zoneId
+        )
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -129,9 +157,16 @@ class InsightsViewModel(
                     averageDailyPaise = summary.averageDailySpendPaise,
                     monthly = monthly
                 )
-            }.combine(currentMonthSummaryFlow) { baseState, currentMonthSummary ->
+            }.combine(
+                combine(currentMonthSummaryFlow, recurringBillsFlow) { summary, recurring ->
+                    Pair(summary, recurring)
+                }
+            ) { baseState, (currentMonthSummary, recurringBills) ->
                 when (baseState) {
-                    is InsightsUiState.Success -> baseState.copy(currentMonthSummary = currentMonthSummary)
+                    is InsightsUiState.Success -> baseState.copy(
+                        currentMonthSummary = currentMonthSummary,
+                        recurringBills = recurringBills
+                    )
                     else -> baseState
                 }
             }.flowOn(Dispatchers.Default)
@@ -145,16 +180,34 @@ class InsightsViewModel(
     fun previousMonth() = monthSelection.previous()
     fun nextMonth() = monthSelection.next()
 
+    fun dismissRecurringBill(merchantKey: String) {
+        settingsRepository?.dismissRecurringMerchant(merchantKey)
+        dismissedRecurringKeys.value = dismissedRecurringKeys.value + merchantKey.trim().lowercase()
+    }
+
+    fun restoreDismissedRecurringBills() {
+        settingsRepository?.restoreAllRecurringMerchants()
+        dismissedRecurringKeys.value = emptySet()
+    }
+
     companion object {
         fun provideFactory(
             repository: TransactionRepository,
             monthSelection: MonthSelection,
+            budgetRepository: BudgetRepository? = null,
+            settingsRepository: SettingsRepository? = null,
             zoneId: ZoneId = ZoneId.systemDefault()
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 if (modelClass.isAssignableFrom(InsightsViewModel::class.java)) {
-                    return InsightsViewModel(repository, monthSelection, zoneId) as T
+                    return InsightsViewModel(
+                        repository = repository,
+                        monthSelection = monthSelection,
+                        budgetRepository = budgetRepository,
+                        settingsRepository = settingsRepository,
+                        zoneId = zoneId
+                    ) as T
                 }
                 throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
             }

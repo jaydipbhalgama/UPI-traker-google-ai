@@ -297,10 +297,11 @@ class DashboardViewModel(
         note: String?
     ) {
         viewModelScope.launch {
+            val resolvedMerchant = repository.resolveCanonicalMerchant(merchant)
             val tx = Transaction(
                 amountPaise = amountPaise,
                 type = type,
-                merchant = merchant.trim(),
+                merchant = resolvedMerchant,
                 category = category.label,
                 timestamp = System.currentTimeMillis(),
                 bankName = "Manual",
@@ -351,10 +352,22 @@ class DashboardViewModel(
         transaction: Transaction,
         newCategory: Category,
         newNote: String?,
-        applyToAll: Boolean
+        applyToAll: Boolean,
+        newMerchantName: String? = null
     ) {
         viewModelScope.launch {
-            val key = AutoCategorizer.merchantKey(transaction.merchant)
+            val cleanNewMerchant = newMerchantName?.trim()?.takeIf { it.isNotBlank() }
+            val effectiveMerchant = if (
+                cleanNewMerchant != null &&
+                cleanNewMerchant != transaction.merchant &&
+                !cleanNewMerchant.equals("unknown", ignoreCase = true)
+            ) {
+                repository.mergeMerchantAliases(listOf(transaction.merchant), cleanNewMerchant)
+                cleanNewMerchant
+            } else {
+                transaction.merchant
+            }
+            val key = AutoCategorizer.merchantKey(effectiveMerchant)
             repository.saveTransactionEdit(
                 id = transaction.id,
                 category = newCategory.label,

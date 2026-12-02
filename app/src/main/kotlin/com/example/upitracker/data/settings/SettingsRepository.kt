@@ -20,10 +20,31 @@ class SettingsRepository(context: Context) {
         get() = prefs.getBoolean(KEY_PROMPTED_NOTIFICATION_PERMISSION, false)
         set(value) = prefs.edit().putBoolean(KEY_PROMPTED_NOTIFICATION_PERMISSION, value).apply()
 
+    var upiNotificationCaptureEnabled: Boolean
+        get() = prefs.getBoolean(KEY_UPI_NOTIFICATION_CAPTURE_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_UPI_NOTIFICATION_CAPTURE_ENABLED, value).apply()
+
+    fun getDismissedRecurringMerchants(): Set<String> =
+        HashSet(prefs.getStringSet(KEY_DISMISSED_RECURRING_MERCHANTS, emptySet()) ?: emptySet())
+
+    fun dismissRecurringMerchant(merchantKey: String) {
+        val clean = merchantKey.trim().lowercase()
+        if (clean.isEmpty()) return
+        val updated = HashSet(getDismissedRecurringMerchants())
+        updated.add(clean)
+        prefs.edit().putStringSet(KEY_DISMISSED_RECURRING_MERCHANTS, updated).apply()
+    }
+
+    fun restoreAllRecurringMerchants() {
+        prefs.edit().putStringSet(KEY_DISMISSED_RECURRING_MERCHANTS, emptySet()).apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "upi_tracker_settings"
         private const val KEY_DAILY_SUMMARY_ENABLED = "daily_summary_enabled"
         private const val KEY_LAST_DAILY_SUMMARY_DATE = "last_daily_summary_date"
         private const val KEY_PROMPTED_NOTIFICATION_PERMISSION = "prompted_notification_permission"
+        private const val KEY_UPI_NOTIFICATION_CAPTURE_ENABLED = "upi_notification_capture_enabled"
+        private const val KEY_DISMISSED_RECURRING_MERCHANTS = "dismissed_recurring_merchants"
     }
 }

@@ -12,7 +12,8 @@ interface BudgetRepository {
 }
 
 class DefaultBudgetRepository(
-    private val budgetDao: BudgetDao
+    private val budgetDao: BudgetDao,
+    private val onDataChanged: () -> Unit = {}
 ) : BudgetRepository {
 
     override fun getAllFlow(): Flow<List<Budget>> =
@@ -21,9 +22,13 @@ class DefaultBudgetRepository(
     override suspend fun getAll(): List<Budget> =
         budgetDao.getAll()
 
-    override suspend fun upsert(budget: Budget) =
+    override suspend fun upsert(budget: Budget) {
         budgetDao.upsert(budget)
+        onDataChanged()
+    }
 
-    override suspend fun deleteByKey(key: String) =
+    override suspend fun deleteByKey(key: String) {
         budgetDao.deleteByKey(key)
+        onDataChanged()
+    }
 }

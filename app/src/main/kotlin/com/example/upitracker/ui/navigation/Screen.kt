@@ -16,6 +16,7 @@ sealed interface Screen {
     data object Budgets : Screen
     data object Settings : Screen
     data object UnrecognisedSms : Screen
+    data class MerchantAliases(val fromSettings: Boolean = false) : Screen
 
     companion object {
         val Saver: Saver<Screen, String> = Saver(
@@ -30,6 +31,7 @@ sealed interface Screen {
                     is Budgets -> "budgets"
                     is Settings -> "settings"
                     is UnrecognisedSms -> "unrecognised_sms"
+                    is MerchantAliases -> "merchant_aliases:${screen.fromSettings}"
                 }
             },
             restore = { value ->
@@ -49,6 +51,12 @@ sealed interface Screen {
                     value == "budgets" -> Budgets
                     value == "settings" -> Settings
                     value == "unrecognised_sms" -> UnrecognisedSms
+                    value.startsWith("merchant_aliases:") -> {
+                        val fromSettings = value.substringAfter("merchant_aliases:")
+                            .toBooleanStrictOrNull() ?: false
+                        MerchantAliases(fromSettings)
+                    }
+                    value == "merchant_aliases" -> MerchantAliases()
                     else -> Home
                 }
             }
@@ -63,6 +71,7 @@ sealed interface Screen {
  * - Budgets -> Home
  * - Settings -> Home
  * - UnrecognisedSms -> Home
+ * - MerchantAliases -> Settings (if opened from Settings) or Home
  * - Home -> null (null = exit app)
  */
 fun backTarget(current: Screen): Screen? = when (current) {
@@ -72,4 +81,5 @@ fun backTarget(current: Screen): Screen? = when (current) {
     is Screen.Budgets -> Screen.Home
     is Screen.Settings -> Screen.Home
     is Screen.UnrecognisedSms -> Screen.Home
+    is Screen.MerchantAliases -> if (current.fromSettings) Screen.Settings else Screen.Home
 }

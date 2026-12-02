@@ -18,7 +18,7 @@ class MonthSelectionTest {
 
     @Test
     fun monthSelection_withNoTransactions_allowsOnlyCurrentMonth() {
-        val currentMonth = YearMonth.of(2026, 10)
+        val currentMonth = YearMonth.now(fixedZone)
         val selection = MonthSelection(
             oldestTimestampFlow = flowOf(null),
             scope = scope,
@@ -39,9 +39,11 @@ class MonthSelectionTest {
 
     @Test
     fun monthSelection_withOldestTransaction_allowsNavigationWithinBounds() {
-        val currentMonth = YearMonth.of(2026, 10)
-        val oldestTs = LocalDateTime.of(2026, 8, 15, 12, 0)
-            .atZone(fixedZone).toInstant().toEpochMilli() // August 2026
+        val currentMonth = YearMonth.now(fixedZone)
+        val oneMonthAgo = currentMonth.minusMonths(1)
+        val twoMonthsAgo = currentMonth.minusMonths(2)
+        val oldestTs = twoMonthsAgo.atDay(15).atTime(12, 0)
+            .atZone(fixedZone).toInstant().toEpochMilli()
 
         val selection = MonthSelection(
             oldestTimestampFlow = flowOf(oldestTs),
@@ -50,31 +52,31 @@ class MonthSelectionTest {
             initialMonth = currentMonth
         )
 
-        // At current month (Oct 2026): cannot go next, can go previous
+        // At current month: cannot go next, can go previous
         assertFalse(selection.canGoNext.value)
         assertTrue(selection.canGoPrevious.value)
 
-        // Go to September 2026
+        // Go to 1 month ago
         selection.previous()
-        assertEquals(YearMonth.of(2026, 9), selection.selectedMonth.value)
+        assertEquals(oneMonthAgo, selection.selectedMonth.value)
         assertTrue(selection.canGoNext.value)
         assertTrue(selection.canGoPrevious.value)
 
-        // Go to August 2026 (oldest month)
+        // Go to 2 months ago (oldest month)
         selection.previous()
-        assertEquals(YearMonth.of(2026, 8), selection.selectedMonth.value)
+        assertEquals(twoMonthsAgo, selection.selectedMonth.value)
         assertTrue(selection.canGoNext.value)
         assertFalse(selection.canGoPrevious.value) // reached oldest boundary
 
-        // Trying to go before August does nothing
+        // Trying to go before oldest does nothing
         selection.previous()
-        assertEquals(YearMonth.of(2026, 8), selection.selectedMonth.value)
+        assertEquals(twoMonthsAgo, selection.selectedMonth.value)
 
-        // Navigate forward back to October
+        // Navigate forward back to current month
         selection.next()
-        assertEquals(YearMonth.of(2026, 9), selection.selectedMonth.value)
+        assertEquals(oneMonthAgo, selection.selectedMonth.value)
         selection.next()
-        assertEquals(YearMonth.of(2026, 10), selection.selectedMonth.value)
+        assertEquals(currentMonth, selection.selectedMonth.value)
         assertFalse(selection.canGoNext.value) // reached current month
     }
 }

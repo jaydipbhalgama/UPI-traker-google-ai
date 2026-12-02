@@ -11,6 +11,7 @@ object DateTimeUtils {
     private val monthYearFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
     private val dateTimeFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a", Locale.getDefault())
     private val shortDateTimeFormatter = DateTimeFormatter.ofPattern("dd MMM, h:mm a", Locale.getDefault())
+    private val shortDateFormatter = DateTimeFormatter.ofPattern("dd MMM", Locale.getDefault())
 
     fun monthStartMillis(
         yearMonth: YearMonth,
@@ -51,5 +52,13 @@ object DateTimeUtils {
     ): String {
         val zonedDateTime = Instant.ofEpochMilli(epochMillis).atZone(zoneId)
         return zonedDateTime.format(shortDateTimeFormatter)
+    }
+
+    fun formatShortDate(
+        epochMillis: Long,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): String {
+        val zonedDateTime = Instant.ofEpochMilli(epochMillis).atZone(zoneId)
+        return zonedDateTime.format(shortDateFormatter)
     }
 }

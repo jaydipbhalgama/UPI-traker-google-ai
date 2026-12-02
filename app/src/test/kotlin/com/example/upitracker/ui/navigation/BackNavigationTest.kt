@@ -40,6 +40,12 @@ class BackNavigationTest {
     }
 
     @Test
+    fun backTarget_fromMerchantAliases_returnsOrigin() {
+        assertEquals(Screen.Home, backTarget(Screen.MerchantAliases(fromSettings = false)))
+        assertEquals(Screen.Settings, backTarget(Screen.MerchantAliases(fromSettings = true)))
+    }
+
+    @Test
     fun screenSaver_restoresAllScreensAccurately() {
         val screens = listOf(
             Screen.Home,
@@ -48,7 +54,9 @@ class BackNavigationTest {
             Screen.Transactions(category = Category.SHOPPING, debitOnly = true),
             Screen.Budgets,
             Screen.Settings,
-            Screen.UnrecognisedSms
+            Screen.UnrecognisedSms,
+            Screen.MerchantAliases(fromSettings = false),
+            Screen.MerchantAliases(fromSettings = true)
         )
 
         for (s in screens) {

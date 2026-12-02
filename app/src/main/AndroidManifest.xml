@@ -16,7 +16,8 @@
       android:theme="@style/Theme.UPITracker">
     <activity
         android:name=".MainActivity"
-        android:exported="true">
+        android:exported="true"
+        android:launchMode="singleTop">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
@@ -41,6 +42,27 @@
         <action android:name="android.intent.action.TIME_SET" />
         <action android:name="android.intent.action.TIMEZONE_CHANGED" />
       </intent-filter>
+    </receiver>
+
+    <service
+        android:name=".service.UpiNotificationListener"
+        android:exported="true"
+        android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter>
+        <action android:name="android.service.notification.NotificationListenerService" />
+      </intent-filter>
+    </service>
+
+    <receiver
+        android:name=".widget.UpiSummaryWidgetProvider"
+        android:exported="true"
+        android:label="@string/widget_name">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+          android:name="android.appwidget.provider"
+          android:resource="@xml/upi_summary_widget_info" />
     </receiver>
   </application>
 

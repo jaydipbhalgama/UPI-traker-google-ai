@@ -27,18 +27,22 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,6 +61,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -64,12 +69,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.upitracker.MonthSelector
 import com.example.upitracker.data.category.Category
+import com.example.upitracker.domain.budget.BudgetLevel
+import com.example.upitracker.domain.recurring.RecurringBill
+import com.example.upitracker.domain.recurring.RecurringBillsSummary
+import com.example.upitracker.domain.recurring.RecurringCadence
 import com.example.upitracker.ui.components.AppCard
 import com.example.upitracker.ui.components.CategoryIconBadge
 import com.example.upitracker.ui.components.EmptyState
 import com.example.upitracker.ui.components.LegendSwatch
 import com.example.upitracker.ui.components.MonthlySummaryChartCard
 import com.example.upitracker.ui.components.StatusPill
+import com.example.upitracker.ui.components.ThemedLinearProgress
+import com.example.upitracker.ui.components.budgetLevelColor
 import com.example.upitracker.ui.components.creditAmountColor
 import com.example.upitracker.ui.theme.Dimens
 import com.example.upitracker.ui.theme.MoneyTypography
@@ -88,6 +99,8 @@ fun InsightsScreen(
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onCategoryClick: (Category) -> Unit,
+    onDismissRecurringBill: (String) -> Unit = {},
+    onRestoreDismissedBills: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     when (state) {
@@ -117,6 +130,8 @@ fun InsightsScreen(
                 onPreviousMonth = onPreviousMonth,
                 onNextMonth = onNextMonth,
                 onCategoryClick = onCategoryClick,
+                onDismissRecurringBill = onDismissRecurringBill,
+                onRestoreDismissedBills = onRestoreDismissedBills,
                 modifier = modifier
             )
         }
@@ -130,6 +145,8 @@ fun InsightsContent(
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onCategoryClick: (Category) -> Unit,
+    onDismissRecurringBill: (String) -> Unit = {},
+    onRestoreDismissedBills: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var selectedTabIndex by rememberSaveable { mutableIntStateOf(initialTab) }
@@ -202,6 +219,13 @@ fun InsightsContent(
             2 -> {
                 item {
                     MonthlySummaryChartCard(summary = state.currentMonthSummary)
+                }
+                item {
+                    RecurringMonthlyBillsCard(
+                        summary = state.recurringBills,
+                        onDismissBill = onDismissRecurringBill,
+                        onRestoreDismissed = onRestoreDismissedBills
+                    )
                 }
                 item {
                     MonthlyBarChartSection(
@@ -1034,3 +1058,217 @@ fun EmptySpendingCard(
         modifier = modifier
     )
 }
+
+@Composable
+fun RecurringMonthlyBillsCard(
+    summary: RecurringBillsSummary,
+    onDismissBill: (String) -> Unit,
+    onRestoreDismissed: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    AppCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("recurring_monthly_bills_card"),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(modifier = Modifier.padding(Dimens.cardPadding)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Recurring Monthly Bills",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = if (summary.bills.isNotEmpty()) {
+                            "${summary.bills.size} detected repeating charge${if (summary.bills.size != 1) "s" else ""}"
+                        } else {
+                            "Auto-detected from payment cycles"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                StatusPill(
+                    label = if (summary.bills.isNotEmpty()) {
+                        "${CurrencyUtils.formatRupees(summary.totalMonthlyCommitmentPaise)}/mo"
+                    } else {
+                        "Scanning"
+                    },
+                    icon = Icons.Default.Refresh,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            if (summary.bills.isEmpty()) {
+                Spacer(Modifier.height(Dimens.dp12))
+                Text(
+                    text = "No repeating bills, subscriptions, or rent cycles detected across your history yet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                summary.overallBudgetLimitPaise?.let { limitPaise ->
+                    Spacer(Modifier.height(Dimens.dp12))
+                    Surface(
+                        shape = RoundedCornerShape(Dimens.cardInnerCornerRadius),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(Dimens.dp12)) {
+                            val budgetLevel = when {
+                                summary.budgetCommittedPercent >= 100 -> BudgetLevel.OVER
+                                summary.budgetCommittedPercent >= 75 -> BudgetLevel.NEAR
+                                else -> BudgetLevel.OK
+                            }
+                            val meterColor = budgetLevelColor(budgetLevel)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Committed of monthly budget",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "${CurrencyUtils.formatRupees(summary.totalMonthlyCommitmentPaise)} / ${CurrencyUtils.formatRupees(limitPaise)}",
+                                    style = MoneyTypography.captionNumber,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Spacer(Modifier.height(Dimens.dp8))
+                            val fraction = (summary.totalMonthlyCommitmentPaise.toFloat() / limitPaise.toFloat())
+                                .coerceIn(0.02f, 1f)
+                            ThemedLinearProgress(
+                                fraction = fraction,
+                                percent = summary.budgetCommittedPercent,
+                                color = meterColor
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(Dimens.dp12))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+
+                summary.bills.forEachIndexed { index, bill ->
+                    if (index > 0) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                    }
+                    RecurringBillRow(
+                        bill = bill,
+                        onDismiss = { onDismissBill(bill.merchantKey) }
+                    )
+                }
+            }
+
+            if (summary.dismissedCount > 0) {
+                Spacer(Modifier.height(Dimens.dp8))
+                TextButton(
+                    onClick = onRestoreDismissed,
+                    modifier = Modifier
+                        .align(Alignment.End)
+                        .defaultMinSize(minHeight = Dimens.minTouchTarget)
+                        .testTag("restore_dismissed_bills_button")
+                ) {
+                    Text(
+                        text = "Restore ${summary.dismissedCount} hidden",
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecurringBillRow(
+    bill: RecurringBill,
+    onDismiss: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 64.dp)
+            .padding(vertical = 10.dp)
+            .testTag("recurring_bill_row_${bill.merchantKey}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.weight(1f)
+        ) {
+            CategoryIconBadge(
+                category = bill.category,
+                size = 38.dp,
+                iconSize = 18.dp
+            )
+            Spacer(Modifier.width(Dimens.dp12))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = bill.merchantName,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "${bill.cadence.label} • Next est. ${DateTimeUtils.formatShortDate(bill.nextExpectedTimestamp)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        Spacer(Modifier.width(Dimens.dp8))
+
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                text = CurrencyUtils.formatRupees(bill.expectedAmountPaise),
+                style = MoneyTypography.rowAmount,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            if (bill.cadence != RecurringCadence.MONTHLY) {
+                Text(
+                    text = "~${CurrencyUtils.formatRupees(bill.monthlyCommitmentPaise)}/mo",
+                    style = MoneyTypography.captionNumber,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Text(
+                    text = "${bill.occurrenceCount} cycles",
+                    style = MoneyTypography.captionNumber,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        IconButton(
+            onClick = onDismiss,
+            modifier = Modifier
+                .defaultMinSize(minWidth = Dimens.minTouchTarget, minHeight = Dimens.minTouchTarget)
+                .testTag("dismiss_recurring_${bill.merchantKey}")
+        ) {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = "Dismiss ${bill.merchantName}",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+

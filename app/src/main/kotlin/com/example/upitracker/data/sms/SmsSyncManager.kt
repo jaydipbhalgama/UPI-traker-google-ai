@@ -5,8 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.Telephony
 import androidx.core.content.ContextCompat
-import com.example.upitracker.data.category.AutoCategorizer
-import com.example.upitracker.data.local.entity.Transaction
+import com.example.upitracker.data.repository.IngestionStatus
 import com.example.upitracker.data.repository.TransactionRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -145,30 +144,17 @@ class SmsSyncManager(
                         continue
                     }
 
-                    val category = AutoCategorizer.categorize(
-                        merchant = parsed.merchant,
-                        type = parsed.type,
-                        rules = rulesMap
-                    )
-
                     val hash = computeSmsHash(sender, date, body)
-                    val transaction = Transaction(
-                        amountPaise = parsed.amountPaise,
-                        type = parsed.type,
-                        merchant = parsed.merchant,
-                        category = category.label,
+                    val result = repository.ingestSmsTransaction(
+                        parsed = parsed,
                         timestamp = date,
-                        bankName = parsed.bankName,
-                        balanceAfterPaise = parsed.balanceAfterPaise,
                         smsHash = hash,
-                        note = null
+                        preloadedRules = rulesMap
                     )
-
-                    val rowId = repository.insert(transaction)
-                    if (rowId == -1L) {
-                        duplicates++
-                    } else {
-                        imported++
+                    when (result.status) {
+                        IngestionStatus.INSERTED -> imported++
+                        IngestionStatus.DUPLICATE_IGNORED,
+                        IngestionStatus.ENRICHED_EXISTING -> duplicates++
                     }
                 }
             }

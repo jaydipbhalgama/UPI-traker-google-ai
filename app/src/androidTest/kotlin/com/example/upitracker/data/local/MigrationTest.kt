@@ -6,6 +6,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.upitracker.data.local.database.AppDatabase
 import com.example.upitracker.data.local.database.MIGRATION_1_2
+import com.example.upitracker.data.local.database.MIGRATION_2_3
+import com.example.upitracker.data.local.database.MIGRATION_3_4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -199,6 +201,87 @@ class MigrationTest {
         assertTrue(budgetCursor.moveToFirst())
         assertEquals(1000000L, budgetCursor.getLong(budgetCursor.getColumnIndexOrThrow("limitPaise")))
         budgetCursor.close()
+
+        db.close()
+    }
+
+    @Test
+    fun migrate3To4_preservesDataAndCreatesMerchantAliasesTable() {
+        var db = helper.createDatabase(TEST_DB, 3).apply {
+            execSQL(
+                """
+                INSERT INTO transactions (amountPaise, type, merchant, category, timestamp, bankName, balanceAfterPaise, smsHash, note)
+                VALUES (19900, 'DEBIT', 'ZOMATO MEDIA PVT', 'Food & Dining', 1700000000000, 'HDFC', 4500000, 'hash_v3_1', NULL)
+                """.trimIndent()
+            )
+            execSQL(
+                """
+                INSERT INTO budgets (budgetKey, limitPaise, updatedAt)
+                VALUES ('__TOTAL__', 2000000, 1700000030000)
+                """.trimIndent()
+            )
+            close()
+        }
+
+        db = helper.runMigrationsAndValidate(TEST_DB, 4, true, MIGRATION_3_4)
+
+        val txCursor = db.query("SELECT * FROM transactions WHERE smsHash = 'hash_v3_1'")
+        assertEquals(1, txCursor.count)
+        assertTrue(txCursor.moveToFirst())
+        assertEquals("ZOMATO MEDIA PVT", txCursor.getString(txCursor.getColumnIndexOrThrow("merchant")))
+        txCursor.close()
+
+        db.execSQL(
+            """
+            INSERT INTO merchant_aliases (aliasKey, canonicalName, updatedAt)
+            VALUES ('zomato media pvt', 'Zomato', 1700000040000)
+            """.trimIndent()
+        )
+        val aliasCursor = db.query("SELECT * FROM merchant_aliases WHERE aliasKey = 'zomato media pvt'")
+        assertEquals(1, aliasCursor.count)
+        assertTrue(aliasCursor.moveToFirst())
+        assertEquals("Zomato", aliasCursor.getString(aliasCursor.getColumnIndexOrThrow("canonicalName")))
+        aliasCursor.close()
+
+        db.close()
+    }
+
+    @Test
+    fun migrate1To4_allMigrationsChained_preservesDataAndCreatesAllTables() {
+        var db = helper.createDatabase(TEST_DB, 1).apply {
+            execSQL(
+                """
+                INSERT INTO transactions (amountPaise, type, merchant, category, timestamp, bankName, balanceAfterPaise, smsHash, note)
+                VALUES (45000, 'DEBIT', 'Netflix India', 'Entertainment', 1700000000000, 'ICICI', 2500000, 'hash_v1_chain', NULL)
+                """.trimIndent()
+            )
+            close()
+        }
+
+        db = helper.runMigrationsAndValidate(
+            TEST_DB,
+            4,
+            true,
+            MIGRATION_1_2,
+            MIGRATION_2_3,
+            MIGRATION_3_4
+        )
+
+        val txCursor = db.query("SELECT * FROM transactions WHERE smsHash = 'hash_v1_chain'")
+        assertEquals(1, txCursor.count)
+        txCursor.close()
+
+        db.execSQL(
+            """
+            INSERT INTO merchant_aliases (aliasKey, canonicalName, updatedAt)
+            VALUES ('netflix india', 'Netflix', 1700000050000)
+            """.trimIndent()
+        )
+        val aliasCursor = db.query("SELECT canonicalName FROM merchant_aliases WHERE aliasKey = 'netflix india'")
+        assertEquals(1, aliasCursor.count)
+        assertTrue(aliasCursor.moveToFirst())
+        assertEquals("Netflix", aliasCursor.getString(0))
+        aliasCursor.close()
 
         db.close()
     }

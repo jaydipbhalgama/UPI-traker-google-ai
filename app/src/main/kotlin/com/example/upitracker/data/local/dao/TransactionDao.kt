@@ -95,4 +95,44 @@ interface TransactionDao {
 
     @Query("SELECT * FROM transactions ORDER BY timestamp ASC, id ASC")
     suspend fun getAllOnce(): List<TransactionEntity>
+
+    // ── Real-time notification deduplication & enrichment ──────────────
+
+    @Query("SELECT * FROM transactions WHERE smsHash = :smsHash LIMIT 1")
+    suspend fun findBySmsHash(smsHash: String): TransactionEntity?
+
+    @Query(
+        """
+        SELECT * FROM transactions
+        WHERE type = :type
+          AND amountPaise = :amountPaise
+          AND ABS(timestamp - :timestamp) <= :windowMillis
+        ORDER BY ABS(timestamp - :timestamp) ASC, id ASC
+        LIMIT 1
+        """
+    )
+    suspend fun findNearbyMatch(
+        type: TransactionType,
+        amountPaise: Long,
+        timestamp: Long,
+        windowMillis: Long = 180_000L
+    ): TransactionEntity?
+
+    @Query("UPDATE transactions SET bankName = :bankName, balanceAfterPaise = :balanceAfterPaise WHERE id = :id")
+    suspend fun updateBankAndBalance(
+        id: Long,
+        bankName: String?,
+        balanceAfterPaise: Long?
+    )
+
+    // ── Merchant normalization & aliasing ──────────────────────────────
+
+    @Query("SELECT DISTINCT merchant FROM transactions WHERE TRIM(merchant) != '' ORDER BY merchant ASC")
+    fun getDistinctMerchantsFlow(): Flow<List<String>>
+
+    @Query("UPDATE transactions SET merchant = :canonicalName WHERE LOWER(TRIM(merchant)) IN (:aliasKeys)")
+    suspend fun updateMerchantForKeys(
+        aliasKeys: List<String>,
+        canonicalName: String
+    )
 }

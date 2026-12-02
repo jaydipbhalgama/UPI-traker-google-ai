@@ -51,7 +51,7 @@ fun TransactionEditBottomSheet(
     transaction: Transaction,
     merchantCount: Int,
     onDismiss: () -> Unit,
-    onSave: (newCategory: Category, newNote: String?, applyToAll: Boolean) -> Unit
+    onSave: (newCategory: Category, newNote: String?, applyToAll: Boolean, newMerchantName: String) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -61,11 +61,14 @@ fun TransactionEditBottomSheet(
     val merchantKey = AutoCategorizer.merchantKey(transaction.merchant)
     val isValidMerchant = merchantKey.isNotBlank() && merchantKey != "unknown"
 
-    var selectedCategory by rememberSaveable {
+    var merchantText by rememberSaveable(transaction.id) {
+        mutableStateOf(transaction.merchant)
+    }
+    var selectedCategory by rememberSaveable(transaction.id) {
         mutableStateOf(Category.fromLabel(transaction.category))
     }
-    var noteText by rememberSaveable { mutableStateOf(transaction.note ?: "") }
-    var applyToAll by rememberSaveable { mutableStateOf(isValidMerchant) }
+    var noteText by rememberSaveable(transaction.id) { mutableStateOf(transaction.note ?: "") }
+    var applyToAll by rememberSaveable(transaction.id) { mutableStateOf(isValidMerchant) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -142,7 +145,24 @@ fun TransactionEditBottomSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(16.dp))
+
+            OutlinedTextField(
+                value = merchantText,
+                onValueChange = { merchantText = it },
+                label = { Text("Display merchant name") },
+                supportingText = {
+                    val trimmed = merchantText.trim()
+                    if (isValidMerchant && trimmed.isNotBlank() && trimmed != transaction.merchant) {
+                        Text("Renaming merges past & future entries from ${transaction.merchant}")
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
 
             OutlinedTextField(
                 value = noteText,
@@ -155,6 +175,7 @@ fun TransactionEditBottomSheet(
             )
 
             if (isValidMerchant) {
+                val effectiveName = merchantText.trim().ifBlank { transaction.merchant }
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -168,7 +189,7 @@ fun TransactionEditBottomSheet(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "Apply to all $merchantCount payment${if (merchantCount != 1) "s" else ""} to ${transaction.merchant}",
+                        text = "Apply category to all $merchantCount payment${if (merchantCount != 1) "s" else ""} to $effectiveName",
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
@@ -194,7 +215,8 @@ fun TransactionEditBottomSheet(
                         onSave(
                             selectedCategory,
                             noteText.takeIf { it.isNotBlank() },
-                            applyToAll && isValidMerchant
+                            applyToAll && isValidMerchant,
+                            merchantText.trim().ifBlank { transaction.merchant }
                         )
                     },
                     shape = RoundedCornerShape(14.dp),

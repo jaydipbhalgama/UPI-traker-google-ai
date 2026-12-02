@@ -1,3 +1,24 @@
 <resources>
     <string name="app_name">UPI Tracker</string>
+    <string name="settings_section_upi_notification_capture">UPI App Notification Capture</string>
+    <string name="settings_upi_capture_status_title">Notification Listener</string>
+    <string name="settings_upi_capture_status_active_subtitle">Active — captures GPay &amp; UPI Lite under ₹200</string>
+    <string name="settings_upi_capture_status_paused_subtitle">Access granted — capture paused in app</string>
+    <string name="settings_upi_capture_status_disabled_subtitle">Not enabled — tap to allow Notification Access</string>
+    <string name="settings_upi_capture_badge_active">Active</string>
+    <string name="settings_upi_capture_badge_paused">Paused</string>
+    <string name="settings_upi_capture_badge_disabled">Not enabled</string>
+    <string name="settings_upi_capture_toggle_title">Capture UPI notifications</string>
+    <string name="settings_upi_capture_toggle_on_subtitle">Listening for GPay, PhonePe, Paytm, and BHIM payments</string>
+    <string name="settings_upi_capture_toggle_off_subtitle">Paused — incoming UPI notifications are ignored</string>
+    <string name="settings_upi_notification_access_title">Notification Access</string>
+    <string name="settings_upi_notification_access_subtitle">Open system settings to grant or revoke listener access</string>
+    <string name="settings_upi_restricted_settings_note">On Android 13+ sideloaded APKs, open App Info, tap the top-right More options menu, and choose Allow restricted settings before turning on Notification Access.</string>
+    <string name="settings_open_app_info">Open App Info</string>
+    <string name="widget_name">UPI Summary</string>
+    <string name="widget_description">Shows today\'s UPI spend, monthly budget left, and a quick add-expense shortcut.</string>
+    <string name="widget_add_expense">+ Expense</string>
+    <string name="widget_spent_today">SPENT TODAY</string>
+    <string name="widget_budget_left">BUDGET LEFT</string>
+    <string name="widget_no_budget">NOT SET</string>
 </resources>

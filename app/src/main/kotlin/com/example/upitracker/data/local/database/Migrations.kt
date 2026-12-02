@@ -45,3 +45,23 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
+/**
+ * Room database migration from version 3 to version 4.
+ *
+ * Adds the "merchant_aliases" table for persistent merchant normalization.
+ */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `merchant_aliases` (
+                `aliasKey` TEXT NOT NULL,
+                `canonicalName` TEXT NOT NULL,
+                `updatedAt` INTEGER NOT NULL,
+                PRIMARY KEY(`aliasKey`)
+            )
+            """.trimIndent()
+        )
+    }
+}
+

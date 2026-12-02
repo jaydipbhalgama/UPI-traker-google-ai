@@ -32,15 +32,20 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     }
 
     override val transactionRepository: TransactionRepository by lazy {
+        val appContext = context.applicationContext
         DefaultTransactionRepository(
             transactionDao = database.transactionDao(),
-            merchantRuleDao = database.merchantRuleDao()
+            merchantRuleDao = database.merchantRuleDao(),
+            merchantAliasDao = database.merchantAliasDao(),
+            onDataChanged = { com.example.upitracker.widget.WidgetUpdateHelper.requestUpdate(appContext) }
         )
     }
 
     override val budgetRepository: BudgetRepository by lazy {
+        val appContext = context.applicationContext
         DefaultBudgetRepository(
-            budgetDao = database.budgetDao()
+            budgetDao = database.budgetDao(),
+            onDataChanged = { com.example.upitracker.widget.WidgetUpdateHelper.requestUpdate(appContext) }
         )
     }
 

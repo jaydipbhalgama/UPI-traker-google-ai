@@ -29,15 +29,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
@@ -62,6 +66,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.upitracker.BuildConfig
+import com.example.upitracker.R
 import com.example.upitracker.data.settings.SettingsRepository
 import com.example.upitracker.service.DailySummaryReceiver
 import com.example.upitracker.service.DailySummaryScheduler
@@ -74,6 +79,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun SettingsScreen(
     onShowMessage: (String) -> Unit = {},
+    onOpenMerchantAliases: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -84,12 +90,18 @@ fun SettingsScreen(
     var dailySummaryEnabled by remember {
         mutableStateOf(settingsRepository.dailySummaryEnabled)
     }
+    var upiNotificationCaptureEnabled by remember {
+        mutableStateOf(settingsRepository.upiNotificationCaptureEnabled)
+    }
 
     var notificationsEnabled by remember {
         mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled())
     }
     var hasNotificationPermission by remember {
         mutableStateOf(DailySummaryReceiver.hasNotificationPermission(context))
+    }
+    var notificationAccessGranted by remember {
+        mutableStateOf(isNotificationListenerEnabled(context))
     }
     var smsPermissionGranted by remember {
         mutableStateOf(
@@ -121,6 +133,7 @@ fun SettingsScreen(
             if (event == Lifecycle.Event.ON_RESUME) {
                 notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
                 hasNotificationPermission = DailySummaryReceiver.hasNotificationPermission(context)
+                notificationAccessGranted = isNotificationListenerEnabled(context)
                 smsPermissionGranted = ContextCompat.checkSelfPermission(
                     context,
                     Manifest.permission.READ_SMS
@@ -208,6 +221,78 @@ fun SettingsScreen(
             }
         }
 
+        SettingsSectionLabel(text = stringResource(R.string.settings_section_upi_notification_capture))
+
+        AppCard(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                val isCaptureActive = notificationAccessGranted && upiNotificationCaptureEnabled
+                val captureStatusSubtitle = when {
+                    !notificationAccessGranted -> stringResource(R.string.settings_upi_capture_status_disabled_subtitle)
+                    !upiNotificationCaptureEnabled -> stringResource(R.string.settings_upi_capture_status_paused_subtitle)
+                    else -> stringResource(R.string.settings_upi_capture_status_active_subtitle)
+                }
+                val captureBadgeText = when {
+                    !notificationAccessGranted -> stringResource(R.string.settings_upi_capture_badge_disabled)
+                    !upiNotificationCaptureEnabled -> stringResource(R.string.settings_upi_capture_badge_paused)
+                    else -> stringResource(R.string.settings_upi_capture_badge_active)
+                }
+                SettingsStatusRow(
+                    icon = Icons.Default.Notifications,
+                    title = stringResource(R.string.settings_upi_capture_status_title),
+                    subtitle = captureStatusSubtitle,
+                    badgeText = captureBadgeText,
+                    isPositive = isCaptureActive,
+                    modifier = Modifier.testTag("upi_notification_status_row"),
+                    onClick = { openNotificationListenerSettings(context) }
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                SettingsToggleRow(
+                    icon = Icons.Default.Settings,
+                    title = stringResource(R.string.settings_upi_capture_toggle_title),
+                    subtitle = if (upiNotificationCaptureEnabled) {
+                        stringResource(R.string.settings_upi_capture_toggle_on_subtitle)
+                    } else {
+                        stringResource(R.string.settings_upi_capture_toggle_off_subtitle)
+                    },
+                    checked = upiNotificationCaptureEnabled,
+                    modifier = Modifier.testTag("upi_notification_capture_toggle_row"),
+                    onCheckedChange = { isChecked ->
+                        upiNotificationCaptureEnabled = isChecked
+                        settingsRepository.upiNotificationCaptureEnabled = isChecked
+                    }
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                SettingsRow(
+                    icon = Icons.Default.Lock,
+                    title = stringResource(R.string.settings_upi_notification_access_title),
+                    subtitle = stringResource(R.string.settings_upi_notification_access_subtitle),
+                    modifier = Modifier.testTag("notification_access_settings_row"),
+                    onClick = { openNotificationListenerSettings(context) }
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Dimens.dp16, vertical = Dimens.dp12),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.dp12)
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_upi_restricted_settings_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(
+                        onClick = { openAppDetailsSettings(context) },
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("open_app_info_button")
+                    ) {
+                        Text(text = stringResource(R.string.settings_open_app_info))
+                    }
+                }
+            }
+        }
+
         SettingsSectionLabel(text = "Permissions")
 
         AppCard(modifier = Modifier.fillMaxWidth()) {
@@ -218,6 +303,18 @@ fun SettingsScreen(
                 badgeText = if (smsPermissionGranted) "Granted" else "Needed",
                 isPositive = smsPermissionGranted,
                 onClick = { openAppDetailsSettings(context) }
+            )
+        }
+
+        SettingsSectionLabel(text = "Smart Normalization")
+
+        AppCard(modifier = Modifier.fillMaxWidth()) {
+            SettingsRow(
+                icon = Icons.Default.Edit,
+                title = "Merchant Aliases",
+                subtitle = "Merge gateway names & auto-clean future entries",
+                modifier = Modifier.testTag("settings_merchant_aliases_row"),
+                onClick = onOpenMerchantAliases
             )
         }
 
@@ -463,6 +560,18 @@ private fun openAppNotificationSettings(context: Context) {
         }
     }
     context.startActivity(intent)
+}
+
+private fun isNotificationListenerEnabled(context: Context): Boolean =
+    NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+
+private fun openNotificationListenerSettings(context: Context) {
+    val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+    try {
+        context.startActivity(intent)
+    } catch (_: Exception) {
+        openAppDetailsSettings(context)
+    }
 }
 
 private fun openAppDetailsSettings(context: Context) {
