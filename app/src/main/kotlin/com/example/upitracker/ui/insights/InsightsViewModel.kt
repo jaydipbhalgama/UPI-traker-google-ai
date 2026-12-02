@@ -63,9 +63,9 @@ class InsightsViewModel(
 
     val selectedMonth: StateFlow<YearMonth> = monthSelection.selectedMonth
 
-    private val dismissedRecurringKeys = MutableStateFlow(
-        settingsRepository?.getDismissedRecurringMerchants() ?: emptySet()
-    )
+    private val fallbackDismissedRecurringKeys = MutableStateFlow<Set<String>>(emptySet())
+    private val dismissedRecurringKeys: StateFlow<Set<String>> =
+        settingsRepository?.dismissedRecurringMerchantsFlow ?: fallbackDismissedRecurringKeys
 
     private val currentMonthSummaryFlow = run {
         val currentMonth = YearMonth.now(zoneId)
@@ -181,13 +181,22 @@ class InsightsViewModel(
     fun nextMonth() = monthSelection.next()
 
     fun dismissRecurringBill(merchantKey: String) {
-        settingsRepository?.dismissRecurringMerchant(merchantKey)
-        dismissedRecurringKeys.value = dismissedRecurringKeys.value + merchantKey.trim().lowercase()
+        if (settingsRepository != null) {
+            settingsRepository.dismissRecurringMerchant(merchantKey)
+        } else {
+            val clean = merchantKey.trim().lowercase()
+            if (clean.isNotEmpty()) {
+                fallbackDismissedRecurringKeys.value = fallbackDismissedRecurringKeys.value + clean
+            }
+        }
     }
 
     fun restoreDismissedRecurringBills() {
-        settingsRepository?.restoreAllRecurringMerchants()
-        dismissedRecurringKeys.value = emptySet()
+        if (settingsRepository != null) {
+            settingsRepository.restoreAllRecurringMerchants()
+        } else {
+            fallbackDismissedRecurringKeys.value = emptySet()
+        }
     }
 
     companion object {

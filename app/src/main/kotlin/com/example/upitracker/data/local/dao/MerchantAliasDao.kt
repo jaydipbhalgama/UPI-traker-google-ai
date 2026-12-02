@@ -25,9 +25,15 @@ interface MerchantAliasDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(aliases: List<MerchantAlias>)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMissing(aliases: List<MerchantAlias>): List<Long>
+
     @Query("DELETE FROM merchant_aliases WHERE aliasKey = :aliasKey")
     suspend fun deleteByAliasKey(aliasKey: String)
 
     @Query("DELETE FROM merchant_aliases WHERE LOWER(TRIM(canonicalName)) = :canonicalKey")
     suspend fun deleteByCanonicalKey(canonicalKey: String)
+
+    @Query("DELETE FROM merchant_aliases")
+    suspend fun deleteAll()
 }

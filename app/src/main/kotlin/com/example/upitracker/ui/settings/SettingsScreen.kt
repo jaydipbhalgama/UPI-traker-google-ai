@@ -35,8 +35,10 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +54,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -68,6 +71,14 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.upitracker.BuildConfig
 import com.example.upitracker.R
+import com.example.upitracker.UpiTrackerApplication
+import com.example.upitracker.data.backup.BackupFormat
+import com.example.upitracker.data.backup.BackupInspectResult
+import com.example.upitracker.data.backup.BackupRestoreRepository
+import com.example.upitracker.data.backup.InvalidBackupFormatException
+import com.example.upitracker.data.backup.RestoreSummary
+import com.example.upitracker.data.backup.UnsupportedBackupVersionException
+import com.example.upitracker.data.backup.WrongPassphraseException
 import com.example.upitracker.data.settings.SettingsRepository
 import com.example.upitracker.service.DailySummaryReceiver
 import com.example.upitracker.service.DailySummaryScheduler
@@ -75,24 +86,139 @@ import com.example.upitracker.ui.components.AppCard
 import com.example.upitracker.ui.components.StatusPill
 import com.example.upitracker.ui.components.creditAmountColor
 import com.example.upitracker.ui.theme.Dimens
+import com.example.upitracker.util.BackupFileStorage
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private sealed interface BackupDialogState {
+    data object ExportOptions : BackupDialogState
+    data class DecryptPrompt(
+        val encrypted: BackupInspectResult.Encrypted,
+        val isDecrypting: Boolean = false,
+        val errorMessage: String? = null
+    ) : BackupDialogState
+    data class ConfirmRestore(
+        val inspected: BackupInspectResult.Plain,
+        val isRestoring: Boolean = false
+    ) : BackupDialogState
+    data class RestoreCompleted(val summary: RestoreSummary) : BackupDialogState
+    data class Error(val title: String, val message: String) : BackupDialogState
+}
 
 @Composable
 fun SettingsScreen(
     onShowMessage: (String) -> Unit = {},
     onOpenMerchantAliases: () -> Unit = {},
+    settingsRepositoryOverride: SettingsRepository? = null,
+    backupRestoreRepository: BackupRestoreRepository? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
-    val settingsRepository = remember { SettingsRepository(context) }
+    val settingsRepository = remember(context, settingsRepositoryOverride) {
+        settingsRepositoryOverride ?: SettingsRepository(context)
+    }
+    val effectiveBackupRepository = remember(context, backupRestoreRepository) {
+        backupRestoreRepository
+            ?: (context.applicationContext as? UpiTrackerApplication)?.container?.backupRestoreRepository
+    }
 
     var dailySummaryEnabled by remember {
         mutableStateOf(settingsRepository.dailySummaryEnabled)
     }
     var upiNotificationCaptureEnabled by remember {
         mutableStateOf(settingsRepository.upiNotificationCaptureEnabled)
+    }
+
+    var isBackupBusy by remember { mutableStateOf(false) }
+    var pendingExportPassphrase by remember { mutableStateOf<String?>(null) }
+    var backupDialogState by remember { mutableStateOf<BackupDialogState?>(null) }
+
+    val createBackupDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        val passphrase = pendingExportPassphrase
+        pendingExportPassphrase = null
+        val repo = effectiveBackupRepository
+        if (uri == null || repo == null) return@rememberLauncherForActivityResult
+
+        coroutineScope.launch {
+            isBackupBusy = true
+            try {
+                val exportResult = repo.createBackup(passphrase)
+                val writeResult = BackupFileStorage.writeBytesToUri(context, uri, exportResult.bytes)
+                writeResult.onSuccess {
+                    val txCount = exportResult.summary.transactionCount
+                    val label = if (exportResult.summary.encrypted) {
+                        "Saved encrypted backup ($txCount transaction${if (txCount == 1) "" else "s"})"
+                    } else {
+                        "Saved backup ($txCount transaction${if (txCount == 1) "" else "s"})"
+                    }
+                    onShowMessage(label)
+                }.onFailure { err ->
+                    backupDialogState = BackupDialogState.Error(
+                        title = "Backup failed",
+                        message = err.message ?: "Could not save backup file to the selected location."
+                    )
+                }
+            } catch (e: Exception) {
+                backupDialogState = BackupDialogState.Error(
+                    title = "Backup failed",
+                    message = e.message ?: "Could not create backup snapshot."
+                )
+            } finally {
+                isBackupBusy = false
+            }
+        }
+    }
+
+    val openBackupDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val repo = effectiveBackupRepository
+        if (uri == null || repo == null) return@rememberLauncherForActivityResult
+
+        coroutineScope.launch {
+            isBackupBusy = true
+            try {
+                val readResult = BackupFileStorage.readBytesFromUri(context, uri)
+                readResult.onSuccess { bytes ->
+                    when (val inspected = repo.inspectBackup(bytes)) {
+                        is BackupInspectResult.Encrypted -> {
+                            backupDialogState = BackupDialogState.DecryptPrompt(encrypted = inspected)
+                        }
+                        is BackupInspectResult.Plain -> {
+                            backupDialogState = BackupDialogState.ConfirmRestore(inspected = inspected)
+                        }
+                    }
+                }.onFailure { err ->
+                    backupDialogState = BackupDialogState.Error(
+                        title = "Cannot open backup",
+                        message = err.message ?: "Could not read the selected file."
+                    )
+                }
+            } catch (e: UnsupportedBackupVersionException) {
+                backupDialogState = BackupDialogState.Error(
+                    title = "Unsupported backup",
+                    message = e.message ?: "This backup was created by a newer version of the app."
+                )
+            } catch (e: InvalidBackupFormatException) {
+                backupDialogState = BackupDialogState.Error(
+                    title = "Invalid backup file",
+                    message = e.message ?: "The selected file is not a valid UPI Tracker backup."
+                )
+            } catch (e: Exception) {
+                backupDialogState = BackupDialogState.Error(
+                    title = "Cannot open backup",
+                    message = e.message ?: "Failed to inspect the selected backup file."
+                )
+            } finally {
+                isBackupBusy = false
+            }
+        }
     }
 
     var notificationsEnabled by remember {
@@ -324,6 +450,52 @@ fun SettingsScreen(
             )
         }
 
+        if (effectiveBackupRepository != null) {
+            SettingsSectionLabel(text = stringResource(R.string.settings_section_backup_restore))
+
+            AppCard(modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    SettingsRow(
+                        icon = Icons.Default.Lock,
+                        title = stringResource(R.string.settings_backup_data_title),
+                        subtitle = stringResource(R.string.settings_backup_data_subtitle),
+                        enabled = !isBackupBusy,
+                        modifier = Modifier.testTag("backup_data_row"),
+                        onClick = { backupDialogState = BackupDialogState.ExportOptions }
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                    SettingsRow(
+                        icon = Icons.Default.Refresh,
+                        title = stringResource(R.string.settings_restore_data_title),
+                        subtitle = stringResource(R.string.settings_restore_data_subtitle),
+                        enabled = !isBackupBusy,
+                        modifier = Modifier.testTag("restore_data_row"),
+                        onClick = { openBackupDocumentLauncher.launch(arrayOf("*/*")) }
+                    )
+                    if (isBackupBusy) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = Dimens.dp16, vertical = Dimens.dp12),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.dp12)
+                        ) {
+                            CircularProgressIndicator(
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "Processing backup file...",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         SettingsSectionLabel(text = "Privacy & App Info")
 
         AppCard(modifier = Modifier.fillMaxWidth()) {
@@ -384,6 +556,98 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    when (val dialog = backupDialogState) {
+        is BackupDialogState.ExportOptions -> {
+            BackupExportDialog(
+                onDismiss = { backupDialogState = null },
+                onConfirm = { passphrase ->
+                    pendingExportPassphrase = passphrase
+                    backupDialogState = null
+                    val dateStamp = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                    createBackupDocumentLauncher.launch(
+                        "upi-tracker-backup-$dateStamp.${BackupFormat.FILE_EXTENSION}"
+                    )
+                }
+            )
+        }
+        is BackupDialogState.DecryptPrompt -> {
+            BackupDecryptDialog(
+                encrypted = dialog.encrypted,
+                isDecrypting = dialog.isDecrypting,
+                errorMessage = dialog.errorMessage,
+                onDismiss = { backupDialogState = null },
+                onUnlock = { passphrase ->
+                    val repo = effectiveBackupRepository ?: return@BackupDecryptDialog
+                    backupDialogState = dialog.copy(isDecrypting = true, errorMessage = null)
+                    coroutineScope.launch {
+                        try {
+                            val plain = repo.decryptBackup(dialog.encrypted, passphrase)
+                            backupDialogState = BackupDialogState.ConfirmRestore(inspected = plain)
+                        } catch (e: WrongPassphraseException) {
+                            backupDialogState = dialog.copy(
+                                isDecrypting = false,
+                                errorMessage = e.message ?: "Incorrect passphrase. Please try again."
+                            )
+                        } catch (e: UnsupportedBackupVersionException) {
+                            backupDialogState = BackupDialogState.Error(
+                                title = "Unsupported backup",
+                                message = e.message ?: "This backup version is not supported."
+                            )
+                        } catch (e: InvalidBackupFormatException) {
+                            backupDialogState = BackupDialogState.Error(
+                                title = "Corrupted backup",
+                                message = e.message ?: "The decrypted backup data is invalid."
+                            )
+                        } catch (e: Exception) {
+                            backupDialogState = BackupDialogState.Error(
+                                title = "Unlock failed",
+                                message = e.message ?: "Unable to unlock this backup file."
+                            )
+                        }
+                    }
+                }
+            )
+        }
+        is BackupDialogState.ConfirmRestore -> {
+            BackupRestoreConfirmDialog(
+                inspected = dialog.inspected,
+                isRestoring = dialog.isRestoring,
+                onDismiss = { backupDialogState = null },
+                onConfirmRestore = { mode ->
+                    val repo = effectiveBackupRepository ?: return@BackupRestoreConfirmDialog
+                    backupDialogState = dialog.copy(isRestoring = true)
+                    coroutineScope.launch {
+                        try {
+                            val summary = repo.restoreBackup(dialog.inspected.payload, mode)
+                            dailySummaryEnabled = summary.dailySummaryEnabled
+                            upiNotificationCaptureEnabled = summary.upiNotificationCaptureEnabled
+                            backupDialogState = BackupDialogState.RestoreCompleted(summary)
+                        } catch (e: Exception) {
+                            backupDialogState = BackupDialogState.Error(
+                                title = "Restore failed",
+                                message = e.message ?: "Could not restore backup data."
+                            )
+                        }
+                    }
+                }
+            )
+        }
+        is BackupDialogState.RestoreCompleted -> {
+            BackupRestoreResultDialog(
+                summary = dialog.summary,
+                onDismiss = { backupDialogState = null }
+            )
+        }
+        is BackupDialogState.Error -> {
+            BackupErrorDialog(
+                title = dialog.title,
+                message = dialog.message,
+                onDismiss = { backupDialogState = null }
+            )
+        }
+        null -> Unit
     }
 }
 
@@ -477,13 +741,15 @@ private fun SettingsRow(
     title: String,
     subtitle: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 64.dp)
-            .clickable(onClick = onClick)
+            .alpha(if (enabled) 1f else 0.55f)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = Dimens.dp16, vertical = Dimens.dp12),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically

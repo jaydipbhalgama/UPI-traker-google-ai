@@ -135,4 +135,7 @@ interface TransactionDao {
         aliasKeys: List<String>,
         canonicalName: String
     )
+
+    @Query("DELETE FROM transactions")
+    suspend fun deleteAll()
 }

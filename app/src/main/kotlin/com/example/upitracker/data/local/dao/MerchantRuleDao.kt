@@ -13,6 +13,15 @@ interface MerchantRuleDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(rule: MerchantRule)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMissing(rules: List<MerchantRule>): List<Long>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(rules: List<MerchantRule>)
+
+    @Query("DELETE FROM merchant_rules")
+    suspend fun deleteAll()
+
     @Query("SELECT * FROM merchant_rules")
     suspend fun getAll(): List<MerchantRule>
 

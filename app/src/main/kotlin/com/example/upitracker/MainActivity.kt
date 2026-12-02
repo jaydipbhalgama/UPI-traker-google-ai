@@ -180,7 +180,7 @@ class MainActivity : ComponentActivity() {
             repository = app.container.transactionRepository,
             monthSelection = app.container.monthSelection,
             budgetRepository = app.container.budgetRepository,
-            settingsRepository = SettingsRepository(applicationContext)
+            settingsRepository = app.container.settingsRepository
         )
     }
 
@@ -821,6 +821,7 @@ fun UpiTrackerMainApp(
                     )
                 }
                 is Screen.Settings -> {
+                    val app = context.applicationContext as? UpiTrackerApplication
                     SettingsScreen(
                         onShowMessage = { message ->
                             coroutineScope.launch {
@@ -829,7 +830,9 @@ fun UpiTrackerMainApp(
                         },
                         onOpenMerchantAliases = {
                             navigateTo(Screen.MerchantAliases(fromSettings = true))
-                        }
+                        },
+                        settingsRepositoryOverride = app?.container?.settingsRepository,
+                        backupRestoreRepository = app?.container?.backupRestoreRepository
                     )
                 }
                 is Screen.UnrecognisedSms -> {

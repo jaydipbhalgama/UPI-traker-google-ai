@@ -21,4 +21,9 @@
     <string name="widget_spent_today">SPENT TODAY</string>
     <string name="widget_budget_left">BUDGET LEFT</string>
     <string name="widget_no_budget">NOT SET</string>
+    <string name="settings_section_backup_restore">Offline Backup &amp; Restore</string>
+    <string name="settings_backup_data_title">Backup Data</string>
+    <string name="settings_backup_data_subtitle">Export transactions, rules, aliases, and budgets to a .utbk file</string>
+    <string name="settings_restore_data_title">Restore Data</string>
+    <string name="settings_restore_data_subtitle">Import a .utbk backup with Merge or Replace mode</string>
 </resources>

@@ -13,8 +13,17 @@ interface BudgetDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(budget: Budget)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMissing(budgets: List<Budget>): List<Long>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(budgets: List<Budget>)
+
     @Query("DELETE FROM budgets WHERE budgetKey = :key")
     suspend fun deleteByKey(key: String)
+
+    @Query("DELETE FROM budgets")
+    suspend fun deleteAll()
 
     @Query("SELECT * FROM budgets")
     fun getAllFlow(): Flow<List<Budget>>

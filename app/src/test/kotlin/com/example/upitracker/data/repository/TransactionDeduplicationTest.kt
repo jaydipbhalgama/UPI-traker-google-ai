@@ -366,6 +366,11 @@ class TransactionDeduplicationTest {
             }
             publish()
         }
+
+        override suspend fun deleteAll() {
+            items.clear()
+            publish()
+        }
     }
 
     private class InMemoryMerchantRuleDao : MerchantRuleDao {
@@ -375,6 +380,30 @@ class TransactionDeduplicationTest {
         override suspend fun upsert(rule: MerchantRule) {
             rules[rule.merchantKey] = rule
             flow.value = rules.values.toList()
+        }
+
+        override suspend fun insertMissing(rules: List<MerchantRule>): List<Long> {
+            var next = 1L
+            val results = rules.map { rule ->
+                if (this.rules.containsKey(rule.merchantKey)) {
+                    -1L
+                } else {
+                    this.rules[rule.merchantKey] = rule
+                    next++
+                }
+            }
+            flow.value = this.rules.values.toList()
+            return results
+        }
+
+        override suspend fun upsertAll(rules: List<MerchantRule>) {
+            rules.forEach { this.rules[it.merchantKey] = it }
+            flow.value = this.rules.values.toList()
+        }
+
+        override suspend fun deleteAll() {
+            rules.clear()
+            flow.value = emptyList()
         }
 
         override suspend fun getAll(): List<MerchantRule> = rules.values.toList()
@@ -403,6 +432,20 @@ class TransactionDeduplicationTest {
             flow.value = this.aliases.values.toList()
         }
 
+        override suspend fun insertMissing(aliases: List<MerchantAlias>): List<Long> {
+            var next = 1L
+            val results = aliases.map { alias ->
+                if (this.aliases.containsKey(alias.aliasKey)) {
+                    -1L
+                } else {
+                    this.aliases[alias.aliasKey] = alias
+                    next++
+                }
+            }
+            flow.value = this.aliases.values.toList()
+            return results
+        }
+
         override suspend fun deleteByAliasKey(aliasKey: String) {
             aliases.remove(aliasKey)
             flow.value = aliases.values.toList()
@@ -411,6 +454,11 @@ class TransactionDeduplicationTest {
         override suspend fun deleteByCanonicalKey(canonicalKey: String) {
             aliases.entries.removeAll { it.value.canonicalName.trim().lowercase() == canonicalKey }
             flow.value = aliases.values.toList()
+        }
+
+        override suspend fun deleteAll() {
+            aliases.clear()
+            flow.value = emptyList()
         }
     }
 }

@@ -2,11 +2,36 @@ package com.example.upitracker.data.settings
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.example.upitracker.data.backup.BackupSettings
+import com.example.upitracker.data.backup.RestoreMode
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
-class SettingsRepository(context: Context) {
+interface BackupPreferencesStore {
+    fun snapshotSettings(): BackupSettings
+    fun applyRestoredSettings(settings: BackupSettings, mode: RestoreMode)
+}
+
+class SettingsRepository(context: Context) : BackupPreferencesStore {
 
     private val prefs: SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private val _dismissedRecurringMerchants = MutableStateFlow(getDismissedRecurringMerchants())
+    val dismissedRecurringMerchantsFlow: StateFlow<Set<String>> =
+        _dismissedRecurringMerchants.asStateFlow()
+
+    // Retain strong reference because SharedPreferences stores listeners weakly.
+    private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == KEY_DISMISSED_RECURRING_MERCHANTS || key == null) {
+            _dismissedRecurringMerchants.value = getDismissedRecurringMerchants()
+        }
+    }
+
+    init {
+        prefs.registerOnSharedPreferenceChangeListener(preferenceListener)
+    }
 
     var dailySummaryEnabled: Boolean
         get() = prefs.getBoolean(KEY_DAILY_SUMMARY_ENABLED, true)
@@ -33,10 +58,46 @@ class SettingsRepository(context: Context) {
         val updated = HashSet(getDismissedRecurringMerchants())
         updated.add(clean)
         prefs.edit().putStringSet(KEY_DISMISSED_RECURRING_MERCHANTS, updated).apply()
+        _dismissedRecurringMerchants.value = updated.toSet()
     }
 
     fun restoreAllRecurringMerchants() {
-        prefs.edit().putStringSet(KEY_DISMISSED_RECURRING_MERCHANTS, emptySet()).apply()
+        prefs.edit().putStringSet(KEY_DISMISSED_RECURRING_MERCHANTS, HashSet<String>()).apply()
+        _dismissedRecurringMerchants.value = emptySet()
+    }
+
+    override fun snapshotSettings(): BackupSettings = BackupSettings(
+        dailySummaryEnabled = dailySummaryEnabled,
+        upiNotificationCaptureEnabled = upiNotificationCaptureEnabled,
+        dismissedRecurringMerchants = getDismissedRecurringMerchants()
+    )
+
+    override fun applyRestoredSettings(settings: BackupSettings, mode: RestoreMode) {
+        val cleanIncoming = settings.dismissedRecurringMerchants
+            .map { it.trim().lowercase() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+
+        when (mode) {
+            RestoreMode.MERGE -> {
+                val merged = HashSet(getDismissedRecurringMerchants()).apply {
+                    addAll(cleanIncoming)
+                }
+                prefs.edit()
+                    .putStringSet(KEY_DISMISSED_RECURRING_MERCHANTS, merged)
+                    .commit()
+                _dismissedRecurringMerchants.value = merged.toSet()
+            }
+            RestoreMode.REPLACE -> {
+                val replacedSet = HashSet(cleanIncoming)
+                prefs.edit()
+                    .putBoolean(KEY_DAILY_SUMMARY_ENABLED, settings.dailySummaryEnabled)
+                    .putBoolean(KEY_UPI_NOTIFICATION_CAPTURE_ENABLED, settings.upiNotificationCaptureEnabled)
+                    .putStringSet(KEY_DISMISSED_RECURRING_MERCHANTS, replacedSet)
+                    .commit()
+                _dismissedRecurringMerchants.value = replacedSet.toSet()
+            }
+        }
     }
 
     companion object {
