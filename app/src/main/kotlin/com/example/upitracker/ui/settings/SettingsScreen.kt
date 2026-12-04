@@ -80,11 +80,14 @@ import com.example.upitracker.data.backup.RestoreSummary
 import com.example.upitracker.data.backup.UnsupportedBackupVersionException
 import com.example.upitracker.data.backup.WrongPassphraseException
 import com.example.upitracker.data.settings.SettingsRepository
+import com.example.upitracker.domain.permissions.PermissionStatusSnapshot
 import com.example.upitracker.service.DailySummaryReceiver
 import com.example.upitracker.service.DailySummaryScheduler
 import com.example.upitracker.ui.components.AppCard
 import com.example.upitracker.ui.components.StatusPill
 import com.example.upitracker.ui.components.creditAmountColor
+import com.example.upitracker.ui.permissions.SettingsPermissionsSummaryCard
+import com.example.upitracker.ui.permissions.readLivePermissionStatus
 import com.example.upitracker.ui.theme.Dimens
 import com.example.upitracker.util.BackupFileStorage
 import kotlinx.coroutines.launch
@@ -113,6 +116,8 @@ fun SettingsScreen(
     onOpenMerchantAliases: () -> Unit = {},
     settingsRepositoryOverride: SettingsRepository? = null,
     backupRestoreRepository: BackupRestoreRepository? = null,
+    permissionStatus: PermissionStatusSnapshot? = null,
+    onOpenPermissionsSetup: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -235,7 +240,11 @@ fun SettingsScreen(
             ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.READ_SMS
-            ) == PackageManager.PERMISSION_GRANTED
+            ) == PackageManager.PERMISSION_GRANTED &&
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.RECEIVE_SMS
+                ) == PackageManager.PERMISSION_GRANTED
         )
     }
 
@@ -264,7 +273,11 @@ fun SettingsScreen(
                 smsPermissionGranted = ContextCompat.checkSelfPermission(
                     context,
                     Manifest.permission.READ_SMS
-                ) == PackageManager.PERMISSION_GRANTED
+                ) == PackageManager.PERMISSION_GRANTED &&
+                    ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.RECEIVE_SMS
+                    ) == PackageManager.PERMISSION_GRANTED
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -274,6 +287,11 @@ fun SettingsScreen(
     }
 
     val areNotificationsReady = notificationsEnabled && hasNotificationPermission
+    val livePermissionsStatus = permissionStatus ?: readLivePermissionStatus(
+        context = context,
+        activity = null,
+        settingsRepository = settingsRepository
+    )
 
     Column(
         modifier = modifier
@@ -287,6 +305,13 @@ fun SettingsScreen(
             ),
         verticalArrangement = Arrangement.spacedBy(Dimens.dp16)
     ) {
+        if (onOpenPermissionsSetup != null) {
+            SettingsPermissionsSummaryCard(
+                status = livePermissionsStatus,
+                onManageClick = onOpenPermissionsSetup
+            )
+        }
+
         SettingsSectionLabel(text = "Notifications & Daily Summary")
 
         AppCard(modifier = Modifier.fillMaxWidth()) {

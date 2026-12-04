@@ -45,6 +45,14 @@ class SettingsRepository(context: Context) : BackupPreferencesStore {
         get() = prefs.getBoolean(KEY_PROMPTED_NOTIFICATION_PERMISSION, false)
         set(value) = prefs.edit().putBoolean(KEY_PROMPTED_NOTIFICATION_PERMISSION, value).apply()
 
+    var hasRequestedSmsPermission: Boolean
+        get() = prefs.getBoolean(KEY_REQUESTED_SMS_PERMISSION, false)
+        set(value) = prefs.edit().putBoolean(KEY_REQUESTED_SMS_PERMISSION, value).apply()
+
+    var permissionsPromptDismissed: Boolean
+        get() = prefs.getBoolean(KEY_PERMISSIONS_PROMPT_DISMISSED, false)
+        set(value) = prefs.edit().putBoolean(KEY_PERMISSIONS_PROMPT_DISMISSED, value).apply()
+
     var upiNotificationCaptureEnabled: Boolean
         get() = prefs.getBoolean(KEY_UPI_NOTIFICATION_CAPTURE_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_UPI_NOTIFICATION_CAPTURE_ENABLED, value).apply()
@@ -105,6 +113,8 @@ class SettingsRepository(context: Context) : BackupPreferencesStore {
         private const val KEY_DAILY_SUMMARY_ENABLED = "daily_summary_enabled"
         private const val KEY_LAST_DAILY_SUMMARY_DATE = "last_daily_summary_date"
         private const val KEY_PROMPTED_NOTIFICATION_PERMISSION = "prompted_notification_permission"
+        private const val KEY_REQUESTED_SMS_PERMISSION = "requested_sms_permission"
+        private const val KEY_PERMISSIONS_PROMPT_DISMISSED = "permissions_prompt_dismissed"
         private const val KEY_UPI_NOTIFICATION_CAPTURE_ENABLED = "upi_notification_capture_enabled"
         private const val KEY_DISMISSED_RECURRING_MERCHANTS = "dismissed_recurring_merchants"
     }

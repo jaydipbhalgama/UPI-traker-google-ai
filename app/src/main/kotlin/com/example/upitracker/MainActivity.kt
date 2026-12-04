@@ -145,6 +145,9 @@ import com.example.upitracker.ui.merchants.MerchantAliasesScreen
 import com.example.upitracker.ui.merchants.MerchantAliasesViewModel
 import com.example.upitracker.ui.navigation.Screen
 import com.example.upitracker.ui.navigation.backTarget
+import com.example.upitracker.ui.permissions.MissingPermissionsWarningBanner
+import com.example.upitracker.ui.permissions.PermissionsSetupBottomSheet
+import com.example.upitracker.ui.permissions.rememberPermissionSetupController
 import com.example.upitracker.ui.settings.SettingsScreen
 import com.example.upitracker.ui.sms.UnrecognisedSmsScreen
 import com.example.upitracker.ui.sms.UnrecognisedSmsViewModel
@@ -302,57 +305,22 @@ fun UpiTrackerMainApp(
         }
     }
 
-    var hasSmsPermissions by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED &&
-                ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
-        )
+    val settingsRepository = remember(context) {
+        (context.applicationContext as? UpiTrackerApplication)?.container?.settingsRepository
+            ?: SettingsRepository(context.applicationContext)
     }
-
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        hasSmsPermissions = permissions[Manifest.permission.READ_SMS] == true &&
-            permissions[Manifest.permission.RECEIVE_SMS] == true
-    }
-
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        budgetsViewModel.setNotificationHintVisible(!isGranted)
-        if (isGranted) {
-            DailySummaryReceiver.createNotificationChannel(context)
-            if (SettingsRepository(context).dailySummaryEnabled) {
-                DailySummaryScheduler.scheduleNext(context)
-            }
+    val permissionController = rememberPermissionSetupController(
+        settingsRepository = settingsRepository,
+        onSmsGranted = {
+            dashboardViewModel.syncNow()
+            unrecognisedSmsViewModel.load()
+        },
+        onPostNotificationsChanged = { ready ->
+            budgetsViewModel.setNotificationHintVisible(!ready)
         }
-    }
-
-    fun requestNotificationPermissionOrSettings() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val status = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
-            if (status != PackageManager.PERMISSION_GRANTED) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            } else {
-                openAppNotificationSettings(context)
-            }
-        } else {
-            openAppNotificationSettings(context)
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val settingsRepo = SettingsRepository(context)
-            if (settingsRepo.dailySummaryEnabled &&
-                !DailySummaryReceiver.hasNotificationPermission(context) &&
-                !settingsRepo.hasPromptedNotificationPermission
-            ) {
-                settingsRepo.hasPromptedNotificationPermission = true
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
-    }
+    )
+    val permissionStatus = permissionController.status
+    val hasSmsPermissions = permissionStatus.smsGranted
 
     LaunchedEffect(Unit) {
         dashboardViewModel.snackbarMessage.collect { message ->
@@ -501,9 +469,7 @@ fun UpiTrackerMainApp(
                                     IconButton(
                                         onClick = {
                                             if (hasSmsPermissions) dashboardViewModel.syncNow()
-                                            else permissionLauncher.launch(
-                                                arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS)
-                                            )
+                                            else permissionController.requestSmsAccess()
                                         },
                                         modifier = Modifier
                                             .defaultMinSize(minWidth = Dimens.minTouchTarget, minHeight = Dimens.minTouchTarget)
@@ -721,11 +687,10 @@ fun UpiTrackerMainApp(
                             DashboardScreen(
                                 state = state,
                                 hasSmsPermissions = hasSmsPermissions,
-                                onRequestPermission = {
-                                    permissionLauncher.launch(
-                                        arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS)
-                                    )
-                                },
+                                showPermissionsWarningBanner = permissionController.decision.shouldShowHomeBanner,
+                                permissionStatus = permissionStatus,
+                                onFixPermissionsClick = { permissionController.openSheet() },
+                                onRequestPermission = { permissionController.requestSmsAccess() },
                                 onPreviousMonth = { dashboardViewModel.previousMonth() },
                                 onNextMonth = { dashboardViewModel.nextMonth() },
                                 onSyncClick = { dashboardViewModel.syncNow() },
@@ -802,13 +767,11 @@ fun UpiTrackerMainApp(
                         onNextMonth = { budgetsViewModel.nextMonth() },
                         onSaveBudget = { key, limitPaise ->
                             val state = budgetsUiState
-                            if (state is BudgetsUiState.Success && state.allBudgets.isEmpty()) {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    val status = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
-                                    if (status != PackageManager.PERMISSION_GRANTED) {
-                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    }
-                                }
+                            if (state is BudgetsUiState.Success &&
+                                state.allBudgets.isEmpty() &&
+                                !permissionStatus.postNotificationsReady
+                            ) {
+                                permissionController.requestPostNotifications()
                             }
                             budgetsViewModel.saveBudget(key, limitPaise)
                         },
@@ -816,7 +779,7 @@ fun UpiTrackerMainApp(
                             budgetsViewModel.deleteBudget(key)
                         },
                         onNotificationSettingsClick = {
-                            requestNotificationPermissionOrSettings()
+                            permissionController.requestPostNotifications()
                         }
                     )
                 }
@@ -832,16 +795,16 @@ fun UpiTrackerMainApp(
                             navigateTo(Screen.MerchantAliases(fromSettings = true))
                         },
                         settingsRepositoryOverride = app?.container?.settingsRepository,
-                        backupRestoreRepository = app?.container?.backupRestoreRepository
+                        backupRestoreRepository = app?.container?.backupRestoreRepository,
+                        permissionStatus = permissionStatus,
+                        onOpenPermissionsSetup = { permissionController.openSheet() }
                     )
                 }
                 is Screen.UnrecognisedSms -> {
                     UnrecognisedSmsScreen(
                         uiState = unrecognisedSmsUiState,
                         onRequestPermission = {
-                            permissionLauncher.launch(
-                                arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS)
-                            )
+                            permissionController.requestSmsAccess()
                         }
                     )
                 }
@@ -934,20 +897,18 @@ fun UpiTrackerMainApp(
             }
         )
     }
-}
 
-private fun openAppNotificationSettings(context: Context) {
-    val intent = Intent().apply {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            action = Settings.ACTION_APP_NOTIFICATION_SETTINGS
-            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-        } else {
-            action = "android.settings.APP_NOTIFICATION_SETTINGS"
-            putExtra("app_package", context.packageName)
-            putExtra("app_uid", context.applicationInfo.uid)
-        }
+    if (permissionController.isSheetVisible) {
+        PermissionsSetupBottomSheet(
+            status = permissionStatus,
+            onEnableSms = { permissionController.requestSmsAccess() },
+            onEnableNotificationAccess = { permissionController.requestNotificationAccess() },
+            onEnablePostNotifications = { permissionController.requestPostNotifications() },
+            onOpenAppInfo = { permissionController.openAppInfo() },
+            onMaybeLater = { permissionController.dismissMaybeLater() },
+            onDone = { permissionController.finishSetup() }
+        )
     }
-    context.startActivity(intent)
 }
 
 @Composable
@@ -969,6 +930,9 @@ fun DashboardScreen(
     onReviewUncategorized: () -> Unit,
     onTransactionClick: (Transaction) -> Unit,
     onOpenMerchantAliases: () -> Unit = {},
+    showPermissionsWarningBanner: Boolean = false,
+    permissionStatus: com.example.upitracker.domain.permissions.PermissionStatusSnapshot? = null,
+    onFixPermissionsClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
@@ -981,6 +945,14 @@ fun DashboardScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(Dimens.dp16)
     ) {
+        if (showPermissionsWarningBanner && permissionStatus != null && !permissionStatus.allGranted) {
+            item {
+                MissingPermissionsWarningBanner(
+                    status = permissionStatus,
+                    onFixClick = onFixPermissionsClick
+                )
+            }
+        }
         if (!hasSmsPermissions) {
             item {
                 AppCard(

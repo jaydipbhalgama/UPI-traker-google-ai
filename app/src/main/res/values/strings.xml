@@ -26,4 +26,18 @@
     <string name="settings_backup_data_subtitle">Export transactions, rules, aliases, and budgets to a .utbk file</string>
     <string name="settings_restore_data_title">Restore Data</string>
     <string name="settings_restore_data_subtitle">Import a .utbk backup with Merge or Replace mode</string>
+    <string name="permissions_sheet_title">Permissions Setup</string>
+    <string name="permissions_sheet_offline_badge">100% On-Device</string>
+    <string name="permissions_sheet_subtitle">All SMS and notification parsing stays strictly on your phone with zero internet permission. Enable all three permissions for complete tracking and budget alerts.</string>
+    <string name="permissions_sms_title">SMS Access</string>
+    <string name="permissions_sms_desc">Imports your 90-day transaction history and captures incoming bank SMS alerts.</string>
+    <string name="permissions_notif_listener_title">Notification Read Access</string>
+    <string name="permissions_notif_listener_desc">Captures real-time GPay, PhonePe, Paytm, and UPI Lite payments under ₹200 where banks do not send SMS.</string>
+    <string name="permissions_post_notif_title">Post Notifications</string>
+    <string name="permissions_post_notif_desc" formatted="false">Delivers 80% and 100% budget warnings plus your Daily 8 PM Spend Summary.</string>
+    <string name="permissions_sideload_hint">Installing from an APK on Android 13+? Open App Info, tap the 3-dot menu, and choose Allow restricted settings before enabling Notification Access.</string>
+    <string name="permissions_permanently_denied_hint">Runtime prompt is blocked by Android. Tap Open Settings to enable it in App Info.</string>
+    <string name="permissions_banner_title">Tracking setup incomplete</string>
+    <string name="permissions_banner_fix">Fix</string>
+    <string name="settings_permissions_summary_title">Tracking Permissions</string>
 </resources>
