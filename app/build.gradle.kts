@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
@@ -18,12 +20,42 @@ android {
     versionName = "1.0"
   }
 
+  val keystorePropertiesFile = rootProject.file("keystore.properties")
+  val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.isFile) {
+      keystorePropertiesFile.inputStream().use { load(it) }
+    }
+  }
+  val personalStoreFilePath = keystoreProperties.getProperty("storeFile")?.trim().orEmpty()
+  val personalStorePassword = keystoreProperties.getProperty("storePassword")?.trim().orEmpty()
+  val personalKeyAlias = keystoreProperties.getProperty("keyAlias")?.trim().orEmpty()
+  val personalKeyPassword = keystoreProperties.getProperty("keyPassword")?.trim().orEmpty()
+  val personalStoreFile = if (personalStoreFilePath.isNotEmpty()) {
+    rootProject.file(personalStoreFilePath)
+  } else {
+    null
+  }
+  val hasPersonalSigning = keystorePropertiesFile.isFile &&
+    personalStoreFile != null &&
+    personalStoreFile.isFile &&
+    personalStorePassword.isNotEmpty() &&
+    personalKeyAlias.isNotEmpty() &&
+    personalKeyPassword.isNotEmpty()
+
   signingConfigs {
     create("debugConfig") {
       storeFile = file("${rootDir}/debug.keystore")
       storePassword = "android"
       keyAlias = "androiddebugkey"
       keyPassword = "android"
+    }
+    if (hasPersonalSigning) {
+      create("personalRelease") {
+        storeFile = personalStoreFile
+        storePassword = personalStorePassword
+        keyAlias = personalKeyAlias
+        keyPassword = personalKeyPassword
+      }
     }
   }
   buildTypes {
@@ -39,7 +71,14 @@ android {
       isDebuggable = false
       isMinifyEnabled = true
       isShrinkResources = true
-      signingConfig = signingConfigs.getByName("debug")
+      signingConfig = if (hasPersonalSigning) {
+        signingConfigs.getByName("personalRelease")
+      } else {
+        logger.warn(
+          "WARNING: keystore.properties not found or incomplete; 'personal' buildType is falling back to debugConfig signing."
+        )
+        signingConfigs.getByName("debugConfig")
+      }
       matchingFallbacks += listOf("release")
     }
   }

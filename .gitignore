@@ -13,3 +13,10 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Personal release signing credentials and keystores
+keystore.properties
+*.jks
+*.keystore
+!debug.keystore
+!debug.keystore.base64
